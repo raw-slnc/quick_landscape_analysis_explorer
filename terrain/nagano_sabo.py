@@ -26,18 +26,19 @@
     異なる市町村・撮影年度にまたがって一致したため、県全域で絶対座標ベースの
     共通格子である可能性が高いが、全県・全撮影年度での網羅検証はしていない。
 
-タイル→市町村→zip URL の対応は `data/nagano_sabo_dem_index.json` に同梱
-（`_r3r7-.xlsx`「内包図郭」列 × CKAN r3-4-50cmdem リソース一覧を突合して作成、
-1287タイル・77市町村）。行政境界をまたぐタイルは複数市町村の候補を持ち、
-取得時に候補zipを順に試して実際に該当タイルを含むものを使う。
+タイル→zip URL の対応（どのzipにどのタイルが入っているか）:
+  `data/nagano_sabo_tile_zips.json` … 公開zipの central directory を全件読んで
+  作る正確な索引（tools/build_nagano_coverage.py、網目と同じ読み取り結果）。
+  市町村の境で切られたタイルは複数のzipに部分ずつ入っているので、索引に
+  載ったzipをすべて読み、見つかった部分を重ねる。
+  `data/nagano_sabo_dem_index.json` … 旧索引（`_r3r7-.xlsx`「内包図郭」列 ×
+  CKANリソース一覧、1287タイル・77市町村）。網羅していない（2026-09-23、
+  佐久穂町でzip内63タイルに対し索引28タイル）。新しい索引が無いときだけ使う。
 
-【重要な制約】xlsx「内包図郭」列は各市町村の実タイルを網羅していない。
-2026-09-23、佐久穂町で実測したところzip内には63タイルあるのに索引には28タイル
-しか無いことを確認（実地テストで索引に無いタイルの取得要求が発生し判明）。
-そのため索引ヒットが無い場合、既知タイルの分布から近そうな市町村を推定して
-順に試すフォールバックを入れている（_candidate_cities_by_proximity）。
-索引はあくまで「速い一次候補」であり、正しさの担保はcentral directory実在確認
-（terrain/remote_zip.fetch_entry_bytes）側にある。
+  以前は旧索引に無いタイルを「近そうな市町村から順に」全zipまで探していたが、
+  2026-11-30に廃止した。最悪86件のzipを確認しに行き、見つかった最初の部分
+  だけで止まり（他の市町村の部分は取らない）、さらに通信エラー（HTTP 403）を
+  「無い」と取り違えて全件を確認しに行っていた。
 
 【未実装・既知の制約】
 - 森林簿側と違い DSM は提供されていない。
@@ -45,14 +46,12 @@
   （元データが更新された場合は data/nagano_sabo_dem_index.json の再生成が必要）。
 - ネットワーク経由の部分取得（Range非対応サーバへのフォールバック等）は
   最小限の実装。長時間の大量タイル取得のキャンセル動線は未実装。
-- フォールバック時は最悪77市町村ぶんcentral directoryを順に確認する可能性があり、
-  索引に無い僻地・境界タイルの取得は索引ヒット時より遅くなる。
 """
 
 import json
 import os
 
-from .remote_zip import fetch_entry_bytes
+from .remote_zip import Cancelled, fetch_entry_bytes
 
 ROW_STEP = 2500  # 北方向, m/インデックス
 COL_STEP = 3000  # 東方向, m/インデックス
@@ -62,7 +61,11 @@ BASE_EASTING = -108000  # 列インデックス0の西端 (EPSG:6676)
 _INDEX_PATH = os.path.join(
     os.path.dirname(__file__), "data", "nagano_sabo_dem_index.json"
 )
+_TILE_ZIPS_PATH = os.path.join(
+    os.path.dirname(__file__), "data", "nagano_sabo_tile_zips.json"
+)
 _index_cache = None
+_tile_zips_cache = None
 
 
 def _load_index():
@@ -71,6 +74,39 @@ def _load_index():
         with open(_INDEX_PATH, encoding="utf-8") as f:
             _index_cache = json.load(f)
     return _index_cache
+
+
+def _load_tile_zips():
+    """The inventory of the published zips ({"tiles": {code: [url, ...]},
+    "names": {url: name}}), or None while it has not been built."""
+    global _tile_zips_cache
+    if _tile_zips_cache is None:
+        try:
+            with open(_TILE_ZIPS_PATH, encoding="utf-8") as f:
+                _tile_zips_cache = json.load(f)
+        except OSError:
+            return None
+    return _tile_zips_cache
+
+
+def tile_zips(code: str):
+    """[(label, url), ...]: every zip holding a part of the tile.
+
+    From the inventory of the zips when it is there, else from the older
+    index (its municipalities' zips only: no search beyond them)."""
+    inventory = _load_tile_zips()
+    if inventory is not None:
+        names = inventory.get("names", {})
+        return [
+            (names.get(url, os.path.basename(url)), url)
+            for url in inventory["tiles"].get(code, [])
+        ]
+    index = _load_index()
+    return [
+        (city, url)
+        for city in index["tile_to_cities"].get(code, [])
+        for url in index["city_to_urls"].get(city, [])
+    ]
 
 
 # ── タイルコード ⇔ 座標 ──────────────────────────────────────────────
@@ -117,49 +153,6 @@ def tiles_for_extent(xmin: float, ymin: float, xmax: float, ymax: float):
         for col_idx in range(max(col_lo, 0), min(col_hi, 259) + 1):
             codes.append(f"{_row_code(row_idx)}-{_col_code(col_idx)}")
     return codes
-
-
-# ── 市町村の近傍候補（索引に無いタイル用のフォールバック） ────────────
-
-_city_bbox_cache = None
-
-
-def _city_bboxes():
-    """各市町村の索引済みタイルから (row_min,row_max,col_min,col_max) を推定してキャッシュする。
-    索引(内包図郭列)はその市町村の全タイルを網羅していない（実データの一部サンプルの
-    可能性が高く、2026-09-23に佐久穂町で実測63タイル中28タイルしか索引に無いことを確認済み）
-    ため、正確な範囲ではなく「だいたいこのあたり」の目安として使う。"""
-    global _city_bbox_cache
-    if _city_bbox_cache is None:
-        index = _load_index()
-        boxes = {}
-        for code, cities in index["tile_to_cities"].items():
-            row_part, col_part = code.split("-")
-            r, c = _row_index(row_part), _col_index(col_part)
-            for city in cities:
-                b = boxes.setdefault(city, [r, r, c, c])
-                b[0] = min(b[0], r)
-                b[1] = max(b[1], r)
-                b[2] = min(b[2], c)
-                b[3] = max(b[3], c)
-        _city_bbox_cache = boxes
-    return _city_bbox_cache
-
-
-def _candidate_cities_by_proximity(code: str):
-    """索引に無いタイルについて、既知タイルの分布から近そうな市町村を近い順に返す。"""
-    row_part, col_part = code.split("-")
-    r, c = _row_index(row_part), _col_index(col_part)
-
-    def _dist(box):
-        dr = max(box[0] - r, 0, r - box[1])
-        dc = max(box[2] - c, 0, c - box[3])
-        return dr + dc
-
-    boxes = _city_bboxes()
-    return [
-        city for city, _ in sorted(boxes.items(), key=lambda kv: _dist(kv[1]))
-    ]
 
 
 # ── 市町村境界タイルの合成 ────────────────────────────────────────────
@@ -254,94 +247,82 @@ def download_tile_tif(
 ):
     """タイルコードに対応するGeoTIFFを取得しローカルパスを返す。
 
-    索引(tile_to_cities)に直接該当があればそこを優先し、無ければ近傍の市町村を
-    順に試す（索引は市町村ごとの実タイルを網羅していないため）。各候補について
-    zipのcentral directoryに実在するか確認してから取得する。
-    見つからない場合は None を返す。
+    索引（tile_zips）に載ったzipだけを読み、見つかった部分をすべて重ねる
+    （市町村の境で切られたタイルは複数のzipに部分ずつ入っている）。索引に
+    無いタイル、どのzipにも無かったタイルは None。キャンセル時も None。
 
-    progress_cb(phase, city, detail) で段階を通知する:
-        phase="checking"    detail=zip_url                候補市町村のzipを確認中
-        phase="downloading" detail=(downloaded, total)バイト  実データ取得中（見つかった候補）
+    通信エラー（HTTP 403 など）と壊れたzipは None にせず例外のまま送出する。
+    「無い」と取り違えると、拒否されている間も次のzipを確認しに行くため。
+
+    progress_cb(phase, label, detail) で段階を通知する:
+        phase="checking"    detail=zip_url                zipの目次を確認中
+        phase="downloading" detail=(downloaded, total)バイト  実データ取得中
     「確認中」（数KB程度）と「取得中」（タイル1枚分、数十〜百MB超）は
     体感速度への影響が大きく異なるため、呼び出し側で表示を出し分けられる。"""
     os.makedirs(out_dir, exist_ok=True)
     tif_cache = os.path.join(out_dir, f"{code}.tif")
     sources_cache = os.path.join(out_dir, f"{code}.sources.json")
 
-    index = _load_index()
-    indexed_cities = list(index["tile_to_cities"].get(code, []))
-    if os.path.isfile(tif_cache):
-        if (
-            len(indexed_cities) <= 1
-            or os.path.isfile(sources_cache)
-            or _raster_valid_fraction(tif_cache) >= 0.98
-        ):
-            return tif_cache
+    zips = tile_zips(code)
+    if os.path.isfile(tif_cache) and (
+        len(zips) <= 1 or os.path.isfile(sources_cache)
+    ):
+        return tif_cache
+    if not zips:
+        return None
 
-    if indexed_cities:
-        cities = indexed_cities
-    else:
-        cities = _candidate_cities_by_proximity(code)
-
-    tried_urls = set()
     part_paths = []
     used_sources = []
-    for city in cities:
-        if cancel_cb and cancel_cb():
-            return None
-        for url in index["city_to_urls"].get(city, []):
-            if url in tried_urls:
-                continue
-            tried_urls.add(url)
+    try:
+        for label, url in zips:
             if cancel_cb and cancel_cb():
                 return None
 
-            def _relay(phase, info, _city=city):
+            def _relay(phase, info, _label=label):
                 if progress_cb:
                     detail = (
                         (info[1], info[2]) if phase == "downloading" else info
                     )
-                    progress_cb(phase, _city, detail)
+                    progress_cb(phase, _label, detail)
 
-            data = fetch_entry_bytes(
-                url, f"{code}.tif", progress_cb=_relay, cancel_cb=cancel_cb
+            try:
+                data = fetch_entry_bytes(
+                    url,
+                    f"{code}.tif",
+                    progress_cb=_relay,
+                    cancel_cb=cancel_cb,
+                    raise_errors=True,
+                )
+            except Cancelled:
+                return None
+            if data is None:
+                continue  # Not in this zip (an index older than the zip).
+            part_path = os.path.join(
+                out_dir, f".{code}.part{len(part_paths)}.tif"
             )
-            if data is not None:
-                if not indexed_cities:
-                    with open(tif_cache, "wb") as fh:
-                        fh.write(data)
-                    return tif_cache
-                part_path = os.path.join(
-                    out_dir, f".{code}.part{len(part_paths)}.tif"
-                )
-                with open(part_path, "wb") as fh:
-                    fh.write(data)
-                part_paths.append(part_path)
-                used_sources.append({"city": city, "url": url})
-        if not indexed_cities and part_paths:
-            break
-
-    if part_paths:
-        try:
-            _merge_tile_parts(part_paths, tif_cache)
-            with open(sources_cache, "w", encoding="utf-8") as fh:
-                json.dump(
-                    {
-                        "code": code,
-                        "indexed_cities": indexed_cities,
-                        "sources": used_sources,
-                        "valid_fraction": _raster_valid_fraction(tif_cache),
-                    },
-                    fh,
-                    ensure_ascii=False,
-                    indent=2,
-                )
-        finally:
-            for part_path in part_paths:
-                try:
-                    if os.path.exists(part_path):
-                        os.remove(part_path)
-                except Exception:  # nosec B110
-                    pass
+            with open(part_path, "wb") as fh:
+                fh.write(data)
+            part_paths.append(part_path)
+            used_sources.append({"zip": label, "url": url})
+        if not part_paths:
+            return None
+        _merge_tile_parts(part_paths, tif_cache)
+        with open(sources_cache, "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "code": code,
+                    "sources": used_sources,
+                    "valid_fraction": _raster_valid_fraction(tif_cache),
+                },
+                fh,
+                ensure_ascii=False,
+                indent=2,
+            )
         return tif_cache
-    return None
+    finally:
+        for part_path in part_paths:
+            try:
+                if os.path.exists(part_path):
+                    os.remove(part_path)
+            except OSError:
+                pass

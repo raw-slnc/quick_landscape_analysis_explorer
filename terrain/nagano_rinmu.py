@@ -30,8 +30,12 @@
       1=左上/2=右上/3=左下/4=右下
 
 タイル→zip URL の対応（市町村のような細かい索引は無く、12個の地域zipの
-どれに入っているかは事前に分からない）。central directory 実在確認で
-順に試す（12個なので市町村版のような近傍ヒューリスティックは不要）。
+どれに入っているかは事前に分からない）。各zipの central directory を
+QGISの起動中に1回だけ読んで名前の一覧を覚え、タイルの入ったzipだけから
+取得する（以前はタイル1枚ごと・年度ごとに12個のzipの目次を読み直して
+いた。1zipに最大約1850タイルあり、目次も大きい）。
+通信エラー（HTTP 403 など）は「無い」と扱わず例外のまま送出する
+（拒否されている間に全zipを確認しに行かないため、2026-11-30）。
 
 【既知の制約】
 - DSMは提供されていない（DCHMもR3/R4測量のみで2013-2014年データに対応するものは無い）。
@@ -40,13 +44,27 @@
 
 import json
 import os
+import zipfile
 
-from .remote_zip import fetch_entry_bytes
+from .remote_zip import Cancelled, RemoteZipFile, fetch_entry_bytes
 
 _SHEET_INDEX_PATH = os.path.join(
     os.path.dirname(__file__), "data", "nagano_rinmu_sheet_index.json"
 )
+# Which zip holds each tile, from the zips' central directories
+# (tools/build_nagano_coverage.py): {"tiles": {code: [[url, member], ...]}}.
+_TILE_ZIPS_PATH = os.path.join(
+    os.path.dirname(__file__), "data", "nagano_rinmu_tile_zips.json"
+)
+_tile_zips_cache = None
 _sheet_index_cache = None
+# url -> the file names in that zip, read once while QGIS runs.
+_zip_names_cache = {}
+# The published Kiso ZIP also holds 08KB1744_2013.tif, omitted from the
+# distributed sheet shapefile. Its 1000 x 750 m GeoTIFF starts at
+# (-89000, -5250) in EPSG:6676, placing sheet 08KB17 here. The tile has
+# valid elevations (verified against the published TIFF on 2026-11-29).
+_EXTRA_SHEETS = {"08KB17": [-92000.0, -6000.0, -88000.0, -3000.0]}
 
 SHEET_W = 4000
 SHEET_H = 3000
@@ -84,6 +102,7 @@ def _load_sheet_index():
     if _sheet_index_cache is None:
         with open(_SHEET_INDEX_PATH, encoding="utf-8") as f:
             _sheet_index_cache = json.load(f)
+        _sheet_index_cache.update(_EXTRA_SHEETS)
     return _sheet_index_cache
 
 
@@ -160,12 +179,60 @@ def tiles_for_extent(xmin: float, ymin: float, xmax: float, ymax: float):
     return codes
 
 
+def _load_tile_zips():
+    """The tile -> zip index, or None while it has not been built."""
+    global _tile_zips_cache
+    if _tile_zips_cache is None:
+        try:
+            with open(_TILE_ZIPS_PATH, encoding="utf-8") as f:
+                _tile_zips_cache = json.load(f)
+        except OSError:
+            return None
+    return _tile_zips_cache
+
+
+def _members(code, cancel_cb=None, progress_cb=None):
+    """[(url, member), ...] holding the tile: from the index, else from the
+    zips' file names (each zip's directory read once while QGIS runs)."""
+    index = _load_tile_zips()
+    if index is not None:
+        return [tuple(item) for item in index["tiles"].get(code, [])]
+    found = []
+    for url in ZIP_URLS:
+        if cancel_cb and cancel_cb():
+            raise Cancelled("download cancelled")
+        if url not in _zip_names_cache and progress_cb:
+            progress_cb("checking", os.path.basename(url), url)
+        names = _zip_names(url, cancel_cb)
+        for year in (2013, 2014):
+            if f"{code}_{year}.tif" in names:
+                found.append((url, f"{code}_{year}.tif"))
+                break
+        if found:
+            break
+    return found
+
+
+def _zip_names(url, cancel_cb=None):
+    """The file names in the zip (its central directory, read once).
+
+    Network errors and a broken zip are raised, not taken as "empty"."""
+    if url not in _zip_names_cache:
+        with zipfile.ZipFile(RemoteZipFile(url, cancel_cb=cancel_cb)) as z:
+            _zip_names_cache[url] = {
+                os.path.basename(name) for name in z.namelist()
+            }
+    return _zip_names_cache[url]
+
+
 def download_tile_tif(
     code: str, out_dir: str, cancel_cb=None, progress_cb=None
 ):
     """タイルコードに対応するGeoTIFFを取得しローカルパスを返す。
-    市町村のような索引が無いため、12地域zipを順に試す（central directory確認）。
-    見つからない場合は None を返す。
+    タイルの入ったzipを索引（nagano_rinmu_tile_zips.json）で、無ければ
+    12地域zipの名前の一覧（起動中に1回だけ読む）で探し、そのzipだけから
+    取得する。どのzipにも無ければ None、キャンセル時も None。
+    通信エラー（HTTP 403 など）と壊れたzipは例外のまま送出する。
 
     progress_cb(phase, zip_label, detail) — nagano_sabo.download_tile_tif と同じ形。
     """
@@ -174,28 +241,33 @@ def download_tile_tif(
     if os.path.isfile(tif_cache):
         return tif_cache
 
-    for url in ZIP_URLS:
-        if cancel_cb and cancel_cb():
-            return None
-        label = os.path.basename(url)
+    try:
+        for url, member in _members(code, cancel_cb, progress_cb):
+            if cancel_cb and cancel_cb():
+                return None
+            label = os.path.basename(url)
 
-        def _relay(phase, info, _label=label):
-            if progress_cb:
-                detail = (info[1], info[2]) if phase == "downloading" else info
-                progress_cb(phase, _label, detail)
+            def _relay(phase, info, _label=label):
+                if progress_cb:
+                    detail = (
+                        (info[1], info[2]) if phase == "downloading" else info
+                    )
+                    progress_cb(phase, _label, detail)
 
-        data = fetch_entry_bytes(
-            url, f"{code}_2013.tif", progress_cb=_relay, cancel_cb=cancel_cb
-        )
-        if data is None:
             data = fetch_entry_bytes(
                 url,
-                f"{code}_2014.tif",
+                member,
                 progress_cb=_relay,
                 cancel_cb=cancel_cb,
+                raise_errors=True,
             )
-        if data is not None:
+            if data is None:
+                # Listed for the zip but not found in it: an index older
+                # than the zip. Not a network error; try the next one.
+                continue
             with open(tif_cache, "wb") as fh:
                 fh.write(data)
             return tif_cache
+    except Cancelled:
+        return None
     return None

@@ -160,10 +160,19 @@ def _attach_progress(f, zip_url, total, progress_cb):
 
 
 def fetch_entry_bytes(
-    zip_url: str, name_suffix: str, progress_cb=None, cancel_cb=None
+    zip_url: str,
+    name_suffix: str,
+    progress_cb=None,
+    cancel_cb=None,
+    raise_errors=False,
 ):
     """zip_url内で末尾が name_suffix と一致する最初のエントリを読み込んで返す。
     見つからない・取得失敗・キャンセルの場合は None。
+
+    raise_errors=True のときは、取得失敗（HTTP 403 などの通信エラー、壊れた
+    zip）とキャンセルを None にせず例外のまま送出する。None は「このzipに
+    そのエントリが無い」ことだけを意味する。通信エラーを「無い」と取り違えると、
+    拒否されている間に候補のzipを片端から確認しに行ってしまう。
 
     progress_cb(phase, info) を渡すと段階を通知する:
         phase="checking"    info=zip_url
@@ -191,6 +200,8 @@ def fetch_entry_bytes(
                 )
             return z.read(match[0])
     except Exception:
+        if raise_errors:
+            raise
         return None
 
 

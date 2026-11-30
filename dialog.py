@@ -103,6 +103,7 @@ from qgis.gui import (
     QgsMapToolIdentify,
     QgsMapToolPan,
     QgsRubberBand,
+    QgsScaleComboBox,
     QgsVertexMarker,
 )
 
@@ -110,6 +111,7 @@ from qgis.gui import (
 from .conversion_dialog import ConversionDialog, bbox84 as _bbox84
 from .analyses.terrain import (
     DISK_FULL_ERROR,
+    NAGANO_SERVICE_ERROR,
     NO_KEPT_TILES_ERROR,
     WATERSHED_WIDEN,
     TerrainJobWorker,
@@ -1106,9 +1108,70 @@ class LandscapeExplorerDialog(QDialog):
         status_layout = QHBoxLayout(status_row)
         status_layout.setContentsMargins(0, 0, 0, 0)
         status_layout.setSpacing(4)
+        # The area the preview shows: made here, put in the Region box
+        # (_build_profile_box, at the right of the region's line).
         self.previewStatusLabel = QLabel(status_row)
-        self.previewStatusLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.previewStatusLabel.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop
+        )
         self.previewStatusLabel.setStyleSheet("color: palette(text);")
+        self.previewScaleLabel = QLabel(
+            tr("Paper scale", "紙面縮尺"), status_row
+        )
+        self.previewScaleCombo = QgsScaleComboBox(status_row)
+        self.previewScaleCombo.updateScales(
+            ["1:{}".format(scale) for scale in PREVIEW_SCALES]
+        )
+        # Written as the box shows its scale (1:10,000). updateScales writes
+        # them its own way (1:10000) whatever it is given, so the items are
+        # rewritten after it; QGIS still reads 1:10,000 when one is chosen
+        # (checked with QGIS 4.2, 2026-11-30).
+        for index, scale in enumerate(PREVIEW_SCALES):
+            self.previewScaleCombo.setItemText(index, "1:{:,}".format(scale))
+        # Only the listed scales are chosen here; the box shows any scale
+        # the preview has (from the main map or a paper size). Centred, with
+        # no frame: the text and the button to choose (width set in
+        # _apply_font_sizes).
+        self.previewScaleCombo.lineEdit().setReadOnly(True)
+        self.previewScaleCombo.lineEdit().setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+        self.previewScaleCombo.setFrame(False)
+        self.previewScaleCombo.lineEdit().setFrame(False)
+        # The row's own background behind the text, not an entry field's
+        # white. The palette alone was not followed (the window's style
+        # sheet is in use), so the text field is made transparent; only the
+        # field, so the style still draws the combo's button.
+        palette = self.previewScaleCombo.palette()
+        palette.setColor(
+            QPalette.ColorRole.Base, palette.color(QPalette.ColorRole.Window)
+        )
+        self.previewScaleCombo.setPalette(palette)
+        self.previewScaleCombo.lineEdit().setStyleSheet(
+            "QLineEdit { background: transparent; border: none; }"
+        )
+        self.previewScaleCombo.setToolTip(
+            tr(
+                "The scale on the paper. Choose one of the listed scales; "
+                "the main map's button and the paper size also set it.",
+                "紙の上の縮尺です。一覧から選べます。メイン地図から取得する"
+                "ボタンとAサイズの変更でも変わります。",
+            )
+        )
+        self.previewScaleCombo.scaleChanged.connect(
+            self._preview_scale_chosen
+        )
+        # Analysis management: the scale as text only (the preview is fixed
+        # to the analysis; nothing to choose), in place of the box: as
+        # large as the box, the text in the box's own text field rectangle,
+        # so 1:… stands where the box shows it (_update_preview_status).
+        self.previewManagedScale = QWidget(status_row)
+        self.previewManagedScaleLabel = QLabel(self.previewManagedScale)
+        self.previewManagedScaleLabel.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+        self.previewManagedScaleLabel.setStyleSheet("color: palette(text);")
+        self.previewManagedScale.setVisible(False)
         self.previewOrientationButton = QToolButton(status_row)
         self.previewOrientationButton.setAutoRaise(True)
         self.previewOrientationButton.clicked.connect(
@@ -1145,13 +1208,31 @@ class LandscapeExplorerDialog(QDialog):
                 "Aサイズを変えると紙面縮尺が変わります。GeoPDFと画像にも選んだ大きさを使います。",
             )
         )
-        status_layout.addWidget(self.previewStatusLabel, 1)
-        status_layout.addWidget(self.paperSizeCombo)
-        status_layout.addWidget(self.previewOrientationButton)
-        status_layout.addWidget(
+        # The paper scale on the left (in the box QGIS has under its main
+        # map; in analysis management as text in its place), the paper and
+        # the buttons on the right.
+        right = QWidget(status_row)
+        right_layout = QHBoxLayout(right)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(4)
+        right_layout.addStretch(1)
+        # The label and the box as one group (in analysis management the
+        # text stand-in for the box).
+        self.previewScaleGroup = QWidget(status_row)
+        group_layout = QHBoxLayout(self.previewScaleGroup)
+        group_layout.setContentsMargins(0, 0, 0, 0)
+        group_layout.setSpacing(4)
+        group_layout.addWidget(self.previewScaleLabel)
+        group_layout.addWidget(self.previewScaleCombo)
+        group_layout.addWidget(self.previewManagedScale)
+        status_layout.addWidget(self.previewScaleGroup)
+        status_layout.addWidget(right, 1)
+        right_layout.addWidget(self.paperSizeCombo)
+        right_layout.addWidget(self.previewOrientationButton)
+        right_layout.addWidget(
             self.previewToolPanel, 0, Qt.AlignmentFlag.AlignRight
         )
-        status_layout.addWidget(self.mainViewButton)
+        right_layout.addWidget(self.mainViewButton)
         # Analysis management: the preview is fixed to the analysis, so the
         # sync goes the other way, from the preview to the main map.
         self.toMainViewButton = QToolButton(status_row)
@@ -1161,13 +1242,13 @@ class LandscapeExplorerDialog(QDialog):
         self.toMainViewButton.setAutoRaise(True)
         self.toMainViewButton.setToolTip(
             tr(
-                "Show the preview's area in the QGIS main map.",
-                "QGISメイン地図をプレビューの範囲に合わせます。",
+                "Set the QGIS main map to the preview's centre and scale.",
+                "QGISメイン地図をプレビューの中心と縮尺に合わせます。",
             )
         )
         self.toMainViewButton.setVisible(False)
         self.toMainViewButton.clicked.connect(self._sync_main_from_preview)
-        status_layout.addWidget(self.toMainViewButton)
+        right_layout.addWidget(self.toMainViewButton)
         preview_layout.addWidget(status_row)
 
         layout.addWidget(preview_box, 1)
@@ -3214,7 +3295,16 @@ class LandscapeExplorerDialog(QDialog):
                 "プレビュー中心の国です。続けてプレビュー中心の緯度経度（WGS84）です。",
             )
         )
-        form.addRow(self.profileLabel)
+        # The area the preview shows, at the right of the region's line
+        # (made with the preview: previewStatusLabel).
+        region_row = QWidget(box)
+        region_layout = QHBoxLayout(region_row)
+        region_layout.setContentsMargins(0, 0, 0, 0)
+        region_layout.addWidget(self.profileLabel, 1)
+        region_layout.addWidget(
+            self.previewStatusLabel, 0, Qt.AlignmentFlag.AlignTop
+        )
+        form.addRow(region_row)
         # Advanced settings: an icon outside the box, at its right.
         box_row = QHBoxLayout()
         box_row.setContentsMargins(0, 0, 0, 0)
@@ -3344,7 +3434,9 @@ class LandscapeExplorerDialog(QDialog):
         self.demSourceCombo.setPlaceholderText(
             tr("Choose a source", "取得元を選んでください")
         )
-        self._set_dem_source(dem_sources.DEFAULT_KEY)
+        # Start in browse mode so published regional coverage is visible
+        # before the user commits to a DEM source.
+        self._set_dem_source(None)
         self.demSourceCombo.popupAboutToShow.connect(
             self._refresh_dem_source_availability
         )
@@ -3418,7 +3510,10 @@ class LandscapeExplorerDialog(QDialog):
         )
         # In the field column, so its lines start at the source combo's left
         # edge; three lines high (set from the font in _apply_font_sizes).
-        form.addRow("", self.demSourceNote)
+        # Its label says what the lines are (an empty label left a gap that
+        # read as a stray indent). In Japanese 解説： is three characters
+        # like 取得元 above it, and its colon leads into the lines after it.
+        form.addRow(tr("Note", "解説："), self.demSourceNote)
 
         self._demAvailabilityTimer = QTimer(self)
         self._demAvailabilityTimer.setSingleShot(True)
@@ -3426,8 +3521,8 @@ class LandscapeExplorerDialog(QDialog):
         self._demAvailabilityTimer.timeout.connect(
             self._refresh_dem_source_availability
         )
-        # The coverage mesh is cut to the preview: redrawn after it moves.
-        self._demAvailabilityTimer.timeout.connect(self._update_coverage_mesh)
+        # Availability refresh also redraws the coverage after the preview
+        # moves; do not polygonize it twice on every pan or zoom.
         self._demAvailabilityTimer.timeout.connect(
             self._update_regional_option
         )
@@ -3570,6 +3665,11 @@ class LandscapeExplorerDialog(QDialog):
                         code, bbox84
                     )
                 available = near_country[code] is not False
+            if available and key in coverage.KEYS:
+                covered = self._coverageView.meets_preview(
+                    key, self.previewCanvas
+                )
+                available = covered is True
             tooltip = ""
             if key == "qlae_folder" and not has_kept_folder:
                 available = False
@@ -4098,6 +4198,20 @@ class LandscapeExplorerDialog(QDialog):
         )
         for button, _in_use in self._visibility_buttons():
             button.setFixedHeight(button._combo.sizeHint().height())
+
+        # The paper scale box follows its text, as the scale text does in
+        # analysis management (_update_preview_status): the room for its
+        # button and margins is measured here, once the font is known.
+        scale_box = self.previewScaleCombo
+        option = QStyleOptionComboBox()
+        scale_box.initStyleOption(option)
+        self._scaleBoxExtra = scale_box.style().subControlRect(
+            QStyle.ComplexControl.CC_ComboBox,
+            option,
+            QStyle.SubControl.SC_ComboBoxArrow,
+            scale_box,
+        ).width() + 12
+        self._update_preview_status()
 
         # The preview's status row: square buttons as high as the paper
         # combo; the tool panel's buttons fit inside its frame.
@@ -4850,6 +4964,11 @@ class LandscapeExplorerDialog(QDialog):
         ):
             widget.setVisible(not managing)
         self.toMainViewButton.setVisible(managing)
+        # The preview is fixed to the analysis: its scale as text only, in
+        # the same place (no area, no box to choose from).
+        self.previewScaleCombo.setVisible(not managing)
+        self.previewManagedScale.setVisible(managing)
+        self._update_preview_status()
         if managing:
             self._snapMarker.hide()
         self._update_local_dem_footprint()
@@ -5346,12 +5465,12 @@ class LandscapeExplorerDialog(QDialog):
         QTimer.singleShot(0, self._update_scale_suspension)
 
     def _sync_main_from_preview(self, *args):
-        """Show the preview's area (the analysis) in the QGIS main map."""
+        """The QGIS main map to the preview's centre and scale (analysis
+        management): the other way round from _sync_preview_from_main,
+        which matches the preview canvas's scale to the main map's."""
 
         del args
-        extent = QgsRectangle(self.previewCanvas.extent())
-        if extent.isEmpty():
-            return
+        centre = self.previewCanvas.center()
         source_crs = self.previewCanvas.mapSettings().destinationCrs()
         destination_crs = self.mainCanvas.mapSettings().destinationCrs()
         if (
@@ -5360,14 +5479,17 @@ class LandscapeExplorerDialog(QDialog):
             and source_crs != destination_crs
         ):
             try:
-                extent = QgsCoordinateTransform(
+                centre = QgsCoordinateTransform(
                     source_crs,
                     destination_crs,
                     QgsProject.instance().transformContext(),
-                ).transformBoundingBox(extent)
+                ).transform(centre)
             except QgsCsException:
                 return
-        self.mainCanvas.setExtent(extent)
+        scale = self.previewCanvas.scale()
+        self.mainCanvas.setCenter(centre)
+        if scale > 0:
+            self.mainCanvas.zoomScale(scale)
         self.mainCanvas.refresh()
 
     def _sync_preview_from_main(self, *args):
@@ -5444,8 +5566,8 @@ class LandscapeExplorerDialog(QDialog):
         self._restore_preview_view(state)
         self._sync_preview_crs_from_main()
 
-    def _update_preview_status(self, *args):
-        del args
+    def _preview_paper_scale(self):
+        """The scale on the paper the preview stands for."""
         scale = self.previewCanvas.scale()
         desired = getattr(self, "_desiredMagnification", None)
         actual = self.previewCanvas.magnificationFactor()
@@ -5453,9 +5575,92 @@ class LandscapeExplorerDialog(QDialog):
             # The scale is proportional to the magnification; correct for a
             # magnification QGIS could not go down to.
             scale *= desired / actual
-        self.previewStatusLabel.setText(
-            tr("Paper scale 1:{:,.0f}", "紙面縮尺 1:{:,.0f}").format(scale)
+        return scale
+
+    def _update_preview_status(self, *args):
+        del args
+        scale = self._preview_paper_scale()
+        if scale > 0:
+            box = self.previewScaleCombo
+            # QgsScaleComboBox.setScale clears the box's focus (QGIS's own
+            # scale box hands the keys back to the map; measured with QGIS
+            # 4.2, signals blocked): keep it when the box had it.
+            focused = box.hasFocus() or box.lineEdit().hasFocus()
+            box.blockSignals(True)
+            box.setScale(scale)
+            # Written 1:3,042, and as wide as that text: the box grows and
+            # shrinks with it.
+            text = "1:{:,.0f}".format(scale)
+            box.lineEdit().setText(text)
+            box.blockSignals(False)
+            self.previewManagedScaleLabel.setText(text)
+            if focused:
+                box.setFocus(Qt.FocusReason.OtherFocusReason)
+            extra = getattr(self, "_scaleBoxExtra", None)
+            if extra:
+                box.setFixedWidth(
+                    box.fontMetrics().horizontalAdvance(text) + extra
+                )
+                self._place_scale_text(box)
+        if self._in_management():
+            # The scale only, in the same place (no area).
+            self.previewStatusLabel.setText("")
+            return
+        area = _extent_area_m2(
+            self.previewCanvas.extent(),
+            self.previewCanvas.mapSettings().destinationCrs(),
         )
+        self.previewStatusLabel.setText(
+            # "In view": the preview's area, not the sheet's (a print layout
+            # puts the map in a frame smaller than its sheet).
+            tr("Area in view {}", "表示面積 {}").format(_area_text(area))
+            if area
+            else ""
+        )
+
+    def _place_scale_text(self, box):
+        """The management stand-in as large as the box, its text in the
+        box's text field rectangle (from the style, as QComboBox places its
+        line edit; the box may be hidden), so 1:… stands where the box
+        shows it."""
+        height = max(box.sizeHint().height(), box.height())
+        option = QStyleOptionComboBox()
+        box.initStyleOption(option)
+        option.rect = QRect(0, 0, box.width(), height)
+        field = box.style().subControlRect(
+            QStyle.ComplexControl.CC_ComboBox,
+            option,
+            QStyle.SubControl.SC_ComboBoxEditField,
+            box,
+        )
+        self.previewManagedScale.setFixedSize(box.width(), height)
+        self.previewManagedScaleLabel.setGeometry(field)
+
+    def _preview_scale_chosen(self, scale):
+        """A scale chosen in the box: the same centre at that paper scale."""
+        if self._in_management() or not scale or scale <= 0:
+            return
+        for _attempt in range(2):
+            # The second pass corrects for the canvas frame's pixels, as
+            # with the main map's scale (_sync_preview_from_main).
+            current = self._preview_paper_scale()
+            if current <= 0:
+                return
+            if abs(current - scale) <= scale * 1e-4:
+                break
+            extent = QgsRectangle(self.previewCanvas.extent())
+            extent.scale(scale / current)
+            self._set_preview_extent(extent)
+        self._stablePreviewExtent = QgsRectangle(self.previewCanvas.extent())
+        self.previewCanvas.refresh()
+        self._refresh_preview_polygon()
+        self._update_preview_status()
+        # The tile layers' zoom follows the new scale.
+        self._previewLayersTimer.start()
+        # The scale was chosen in the box, and QGIS's box let go of the
+        # focus as it took the scale (before this ran): give it back, so
+        # the arrow keys go on choosing.
+        self.previewScaleCombo.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _restore_preview_view(self, state):
         crs = QgsCoordinateReferenceSystem(state.get("preview_crs", ""))
@@ -5985,7 +6190,8 @@ class LandscapeExplorerDialog(QDialog):
             )
             QTimer.singleShot(0, self._choose_local_dem_directory)
         elif key == "qlae_folder":
-            self._fit_preview_to_kept_dem()
+            if dem_store.fit_preview_on_choice():
+                self._fit_preview_to_kept_dem()
             self._show_kept_source_status()
         elif key:
             label = self.demSourceCombo.currentData(_DEM_LABEL_ROLE) or key
@@ -6146,31 +6352,57 @@ class LandscapeExplorerDialog(QDialog):
         self._sync_local_dem_combo()
         self._update_local_dem_footprint()
 
+    def _visible_coverage_keys(self):
+        """Regional grids that may have data in the current preview."""
+        bbox84 = self._preview_bbox84()
+        if bbox84 is None:
+            return ()
+        near_country = {}
+        keys = []
+        for key in coverage.KEYS:
+            if not dem_sources.overlaps(
+                dem_sources.region_for(key), bbox84
+            ):
+                continue
+            code = dem_sources.country_for(key)
+            if code:
+                if code not in near_country:
+                    near_country[code] = world_country.touches_country(
+                        code, bbox84
+                    )
+                if near_country[code] is False:
+                    continue
+            if key == "linz_dem" and not remote_dem.gdal_has_lerc():
+                continue
+            keys.append(key)
+        return tuple(keys)
+
     def _update_local_dem_footprint(self):
-        """Show the local DEM's value area while it is the chosen source."""
+        """The regional sources' coverage in view, whichever source is
+        chosen: the mesh follows the view only, not the choice (a choice
+        that changed it could not be undone but by leaving the region).
+        A chosen regional source adds the outline of its region. A local
+        DEM or the QLAE folder shows its own footprint instead."""
 
         self.localDemRubber.reset(Qgis.GeometryType.Polygon)
         self.regionRubber.reset(Qgis.GeometryType.Line)
         key = self._dem_source_key() or ""
-        if key in coverage.KEYS or key in REGION_KEYS:
-            # A regional network source: where it has data (the mesh,
-            # terrain/coverage.py) and the region it is for (the outline).
+        if key not in ("local", "qlae_folder"):
             if self._in_management():
                 return
-            found = (
-                self._coverageView.shape(key, self.previewCanvas)
-                if key in coverage.KEYS
-                else None
+            found = self._coverageView.overview(
+                self._visible_coverage_keys(), self.previewCanvas
             )
             if found is not None:
                 self.localDemRubber.setToGeometry(*found)
-            region = self._coverageView.region(key)
-            if region is not None:
-                area, crs = region
-                self.regionRubber.setToGeometry(
-                    QgsGeometry(area.constGet().boundary()), crs
-                )
-            self._coverageView.check_if_due(key)
+            if key in coverage.KEYS or key in REGION_KEYS:
+                region = self._coverageView.region(key)
+                if region is not None:
+                    area, crs = region
+                    self.regionRubber.setToGeometry(
+                        QgsGeometry(area.constGet().boundary()), crs
+                    )
+                self._coverageView.check_if_due(key)
             return
         if key == "qlae_folder":
             # The area the kept tiles cover, with the same mesh.
@@ -6193,16 +6425,20 @@ class LandscapeExplorerDialog(QDialog):
         self.localDemRubber.setToGeometry(geometry, crs)
 
     def _update_coverage_mesh(self, *args):
-        """The preview moved: the coverage mesh is cut to it again."""
+        """Redraw coverage after an analysis may have changed its grid."""
         del args
-        if (self._dem_source_key() or "") in coverage.KEYS:
-            # The mesh is cut to the view; the region outline is drawn whole.
-            self._update_local_dem_footprint()
+        # Every source: the mesh shows all regional sources in view.
+        # The mesh is cut to the view; the region outline is drawn whole.
+        self._update_local_dem_footprint()
 
     def _coverage_changed(self, key, taken):
-        """A source's coverage was brought up to date in the background."""
-        if self._dem_source_key() == key:
-            self._update_local_dem_footprint()
+        """A source's coverage was brought up to date in the background
+        (or where its kept tiles hold heights was worked out)."""
+        # The QLAE folder's footprint is read again.
+        self._keptFootprint = None
+        # _refresh_dem_source_availability redraws the mesh of the regional
+        # sources in view.
+        self._refresh_dem_source_availability()
         if getattr(self, "_coverageAsked", None) == key:
             self._coverageAsked = None
             text = tr(
@@ -6492,7 +6728,9 @@ class LandscapeExplorerDialog(QDialog):
         self._update_region_label()
         self._update_regional_enabled()
         self._update_run_button()
-        self._fit_preview_to_kept_dem()
+        # Optional (Advanced settings): the kept area shows as a mesh.
+        if dem_store.fit_preview_on_choice():
+            self._fit_preview_to_kept_dem()
         self._show_kept_source_status()
 
     def _show_kept_source_status(self):
@@ -6548,7 +6786,14 @@ class LandscapeExplorerDialog(QDialog):
         if cache is None:
             cache = self._keptFootprint = {}
         if key not in cache:
-            wkt = kept_tiles.footprint_wkt(dem_store.chosen_folder(), key)
+            # Tiles not worked out yet count as boxes meanwhile; they are
+            # worked out in the background and the mesh drawn again.
+            pending = []
+            wkt = kept_tiles.footprint_wkt(
+                dem_store.chosen_folder(), key, pending
+            )
+            if pending:
+                self._coverageView.start_held(key, pending)
             cache[key] = (
                 QgsGeometry.fromWkt(wkt) if wkt else None,
                 QgsCoordinateReferenceSystem(
@@ -6561,6 +6806,46 @@ class LandscapeExplorerDialog(QDialog):
             if geometry is not None and not geometry.isNull()
             else None
         )
+
+    def _confirm_gifu_terms(self):
+        """Consent is required by the Gifu elevation map before use."""
+        if getattr(self, "_gifuTermsAccepted", False):
+            return True
+        terms = sources.get("gifu_grid")["facts"]["terms"]
+        while True:
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Question)
+            box.setWindowTitle(tr("Gifu data use", "岐阜県データの利用"))
+            box.setText(tr(
+                "Please review and accept Gifu Prefecture's data terms "
+                "before downloading.",
+                "取得前に岐阜県のデータ利用条件を確認し、同意してください。",
+            ))
+            box.setInformativeText(tr(
+                "Attribution and non-commercial use are required; some uses "
+                "also need survey-law approval.",
+                "出典表示と非営利利用が条件です。用途によって測量法上の承認も必要です。",
+            ))
+            box.setDetailedText(terms)
+            open_button = box.addButton(
+                tr("Open terms", "利用条件を開く"),
+                QMessageBox.ButtonRole.ActionRole,
+            )
+            agree_button = box.addButton(
+                tr("I agree", "同意して続行"),
+                QMessageBox.ButtonRole.AcceptRole,
+            )
+            box.addButton(QMessageBox.StandardButton.Cancel)
+            # Each paragraph on one line, as in the other notices.
+            _keep_message_lines(box)
+            box.exec()
+            if box.clickedButton() == open_button:
+                QDesktopServices.openUrl(QUrl(terms))
+                continue
+            if box.clickedButton() == agree_button:
+                self._gifuTermsAccepted = True
+                return True
+            return False
 
     def _run_analysis(self):
         if self._maps4qgisPending is not None:
@@ -6619,6 +6904,9 @@ class LandscapeExplorerDialog(QDialog):
                     "もう一度変換してください。",
                 )
             )
+            return
+        if (specification.get("source_key") == "gifu_grid"
+                and not self._confirm_gifu_terms()):
             return
         if not self._confirm_dem_size(specification):
             return
@@ -7089,6 +7377,7 @@ class LandscapeExplorerDialog(QDialog):
         self.memoryMeter.stop()
         # The fetch may have brought a coverage mesh up to date.
         self._coverageView.forget()
+        self._refresh_dem_source_availability()
         self._update_coverage_mesh()
         self.runButton.setText(tr("Run", "実行"))
         self._style_run_button(running=False)
@@ -8178,6 +8467,10 @@ PAPER_SIZES_MM = {
     "A0": (841, 1189),
 }
 DEFAULT_PAPER = "A4"
+# The paper scales offered beside the preview. Other scales come from the
+# main map (at start or with its button) or from a change of paper size,
+# and are shown as they are.
+PREVIEW_SCALES = (500, 1000, 2500, 5000, 10000, 25000, 50000, 100000)
 EXPORT_DPI_CHOICES = (96, 150, 200, 300, 600)
 # Range for a resolution typed in with "Custom...": QGIS's own (map export
 # dialog and layout export resolution).
@@ -8555,6 +8848,7 @@ _JAPANESE_PROVIDERS = {
     "vs_lp": "静岡県（VIRTUAL SHIZUOKA）",
     "nagano_sabo": "長野県 砂防課",
     "nagano_rinmu": "長野県 林務部",
+    "gifu_grid": "岐阜県",
 }
 # ... and the country put before an overseas provider's own wording.
 _PROVIDER_COUNTRIES = {
@@ -10142,8 +10436,12 @@ _TERRAIN_ERRORS_JA = {
     "The analysis area could not be transformed.": "解析範囲の座標を変換できませんでした。",
     "The analysis area is empty.": "解析範囲が空です。",
     "The analysis area does not cover any DEM cells.": "解析範囲にDEMのセルがありません。",
-    ('DEM does not contain valid elevations in '
-     'the analysis area.'): "解析範囲のDEMに有効な標高がありません。",
+    ('DEM does not contain valid elevations in the analysis area. '
+     'A tile or file can hold heights in only part of its area.'): (
+         "解析範囲のDEMに有効な標高がありません。タイルやファイルは、"
+         "範囲の一部にしか標高が無いことがあります（網目はタイルのある"
+         "範囲です）。解析範囲を、データのある所に動かしてください。"
+     ),
     ('DEM has no valid elevation values in the '
      'analysis range.'): "解析範囲のDEMに有効な標高がありません。",
     ('No VIRTUAL SHIZUOKA tiles '
@@ -10155,6 +10453,10 @@ _TERRAIN_ERRORS_JA = {
      'the analysis area.'): "解析範囲にかかる長野県DEMのタイルがありません。",
     ('No Nagano Prefecture DEM tiles could '
      'be fetched for this area.'): "この範囲の長野県DEMのタイルを取得できませんでした。",
+    ('No published Gifu elevation grids cover '
+     'the analysis area.'): "解析範囲に岐阜県の公開グリッドがありません。",
+    ('No usable Gifu elevation grid could be '
+     'fetched for this area.'): "この範囲で使える岐阜県のグリッド標高データを取得できませんでした。",
     ('No elevation data for this area '
      '(outside the source coverage).'): "この範囲の標高データがありません（取得元の提供範囲の外です）。",
     "Could not combine the downloaded tiles.": "ダウンロードしたタイルをまとめられませんでした。",
@@ -10244,6 +10546,17 @@ def _terrain_error_text(error):
             "The mesh on the preview shows where it has them.",
             "QLAEフォルダに、解析範囲にかかるこのデータのタイルがありません。"
             "プレビューの網目が、タイルのある範囲です。",
+        )
+    if error == NAGANO_SERVICE_ERROR:
+        return tr(
+            "The Nagano DEM service (G-Spatial Information Center) refused "
+            "or did not answer. It may limit repeated access for a while. "
+            "Try again later; kept tiles in the QLAE folder can still be "
+            "used.",
+            "長野県DEMの配信元（G空間情報センター）から拒否されたか、応答が"
+            "ありませんでした。続けてアクセスすると、しばらく止められることが"
+            "あります。時間をおいてやり直してください。QLAEフォルダの保存済み"
+            "タイルは使えます。",
         )
     if not is_japanese():
         return error
@@ -10475,6 +10788,7 @@ _DEM_SOURCE_CELL_M = {
     "vs_lp": 0.5,
     "nagano_sabo": 0.5,
     "nagano_rinmu": 0.5,
+    "gifu_grid": 0.5,
     "ahn_dtm": 0.5,
     "ign_mnt": 0.5,
     "linz_dem": 1.0,
@@ -10620,6 +10934,34 @@ def _load_packaged_style(layer, package_path, member):
     ok = result[0] if isinstance(result, tuple) else bool(result)
     if ok:
         layer.importNamedStyle(document)
+
+
+def _extent_area_m2(extent, crs):
+    """Area of a map extent on the ellipsoid (m²), or None. Right in a
+    geographic CRS too."""
+    if extent is None or extent.isEmpty() or not crs.isValid():
+        return None
+    measure = QgsDistanceArea()
+    measure.setSourceCrs(crs, QgsProject.instance().transformContext())
+    if not measure.setEllipsoid(crs.ellipsoidAcronym() or "EPSG:7030"):
+        measure.setEllipsoid("EPSG:7030")
+    try:
+        area = measure.measureArea(QgsGeometry.fromRect(extent))
+    except QgsCsException:
+        return None
+    return area if area and math.isfinite(area) and area > 0 else None
+
+
+def _area_text(area_m2):
+    """An area in hectares, km² from 10,000 ha up."""
+    hectares = area_m2 / 1e4
+    if hectares >= 10000:
+        return "{:,.0f} km²".format(area_m2 / 1e6)
+    if hectares >= 100:
+        return "{:,.0f} ha".format(hectares)
+    if hectares >= 10:
+        return "{:.1f} ha".format(hectares)
+    return "{:.2f} ha".format(hectares)
 
 
 def _dem_source_note(key):

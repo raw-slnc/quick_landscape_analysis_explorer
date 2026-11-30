@@ -65,9 +65,9 @@ class AdvancedSettingsDialog(QDialog):
                 'They can then be analysed without the network, with '
                 '"QLAE folder" '
                 "as the DEM source.\n"
-                'Kept: VIRTUAL SHIZUOKA, Nagano, the German states, GSI '
-                'and Terrarium '
-                "tiles.",
+                'Kept: VIRTUAL SHIZUOKA, Nagano, Gifu, the German states, '
+                'the Netherlands (AHN4), France (IGN), GSI and Terrarium '
+                "tiles. New Zealand (LINZ) is not kept.",
                 "解析で取得したDEMのタイルは、QGISを起動している間、プロジェクトの "
                 "quick_landscape_analysis/dem_session フォルダーに一時保存し、同じ場所を"
                 "解析するときに使い回します。足りないタイルだけを取得します。"
@@ -76,7 +76,9 @@ class AdvancedSettingsDialog(QDialog):
                 "長く残したいときは、保存場所を選んでください。タイルはプロジェクトではなく"
                 "そこに残り、自分で消すまで残ります。容量を多く使うことがあります。"
                 "DEMの取得元に「QLAEフォルダ」を選ぶと、ネットワークを使わずに解析できます。\n"
-                "対象：VIRTUAL SHIZUOKA・長野県・ドイツの州・国土地理院・Terrarium のタイル。",
+                "対象：VIRTUAL SHIZUOKA・長野県・岐阜県・ドイツの州・"
+                "オランダ（AHN4）・フランス（IGN）・国土地理院・Terrarium の"
+                "タイル。ニュージーランド（LINZ）は残しません。",
             ),
             box,
         )
@@ -125,6 +127,17 @@ class AdvancedSettingsDialog(QDialog):
         row.addWidget(self.openFolderButton, 1, 1)
         row.setColumnStretch(0, 1)
         box_layout.addLayout(row)
+        # Off by default: the kept area shows as a mesh anyway.
+        self.fitPreviewCheck = QCheckBox(
+            tr(
+                'Fit the preview to the kept tiles when "QLAE folder" '
+                "is chosen",
+                "「QLAEフォルダ」を選んだとき、保存済みの範囲にプレビューを合わせる",
+            ),
+            box,
+        )
+        self.fitPreviewCheck.setChecked(dem_store.fit_preview_on_choice())
+        box_layout.addWidget(self.fitPreviewCheck)
         box_layout.addStretch(1)
         layout.addWidget(box)
 
@@ -191,4 +204,7 @@ class AdvancedSettingsDialog(QDialog):
         settings = QgsSettings()
         settings.setValue(dem_store.SETTING_ENABLED, keep)
         settings.setValue(dem_store.SETTING_DIR, folder)
+        settings.setValue(
+            dem_store.SETTING_FIT_PREVIEW, self.fitPreviewCheck.isChecked()
+        )
         self.accept()

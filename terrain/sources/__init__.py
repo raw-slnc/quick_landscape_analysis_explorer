@@ -21,7 +21,8 @@ A country file has:
                three, each short enough not to wrap
     facts      recorded with an analysis (provider, dataset, licence,
                attribution, credit, service), where fixed
-    coverage   the coverage mesh (see terrain/coverage.py), or absent
+    coverage   the coverage mesh or whole-region guide (see
+               terrain/coverage.py), or absent
     outline    the region outline: ("country", ISO code, WGS84 box of the
                parts kept) or ("file",) for terrain/data/regions/<key>.json
     ask_update (English, Japanese) HTML asking before a coverage update,

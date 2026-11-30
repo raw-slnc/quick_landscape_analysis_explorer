@@ -27,6 +27,10 @@ LOCK_NAME = ".lock"
 # Settings (QgsSettings) of the chosen folder.
 SETTING_ENABLED = "qlae/dem_store_enabled"
 SETTING_DIR = "qlae/dem_store_dir"
+# Whether choosing "QLAE folder" (or its data) fits the preview to all the
+# kept tiles. Off by default: an analysis has its own place in view, the
+# kept area shows as a mesh, and tiles far apart fit as specks.
+SETTING_FIT_PREVIEW = "qlae/dem_store_fit_preview"
 # Name of the attribute holding this QGIS run's session on the application
 # object: it outlives a reload of the plugin, which is the same run.
 _APP_ATTRIBUTE = "_qlae_dem_session"
@@ -80,12 +84,22 @@ class TileStore:
         return folder
 
     def keep(self, source, year, code, fetched_path, ext=".tif"):
-        """Move a fetched tile into the store; returns its path there."""
+        """Move a fetched tile into the store; returns its path there.
+
+        A GeoTIFF's area with heights is worked out now (in the analysis's
+        worker thread), for the preview's mesh (terrain/kept_tiles.py)."""
         target = self.path(source, year, code, ext)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         staging = target + ".part-" + uuid.uuid4().hex
         shutil.move(fetched_path, staging)
         os.replace(staging, target)
+        if ext == ".tif":
+            from ..terrain import kept_tiles
+
+            try:
+                kept_tiles.valid_area_wkt(target)
+            except Exception:  # noqa: BLE001 - only the mesh is coarser
+                return target
         return target
 
     def drop_incoming(self, folder):
@@ -100,6 +114,13 @@ def chosen_folder():
     if not settings.value(SETTING_ENABLED, False, type=bool):
         return ""
     return settings.value(SETTING_DIR, "", type=str) or ""
+
+
+def fit_preview_on_choice():
+    """Whether choosing the kept tiles fits the preview to them."""
+    from qgis.core import QgsSettings
+
+    return QgsSettings().value(SETTING_FIT_PREVIEW, False, type=bool)
 
 
 def open_store(project_directory, chosen=""):
@@ -119,6 +140,23 @@ def open_store(project_directory, chosen=""):
     os.makedirs(folder, exist_ok=True)
     _hold_lock(session, folder)
     return TileStore(folder, "session")
+
+
+def kept_roots(project_directory):
+    """The folders holding kept tiles now, without creating any: the chosen
+    folder and this run's session folder in the project, where they are."""
+    roots = []
+    chosen = chosen_folder()
+    if chosen and os.path.isdir(chosen):
+        roots.append(chosen)
+    if project_directory:
+        folder = os.path.join(
+            project_directory, packages.ROOT_FOLDER, SESSION_FOLDER,
+            _session()["id"],
+        )
+        if os.path.isdir(folder):
+            roots.append(folder)
+    return roots
 
 
 def remove_old_sessions(root, own_id=None):

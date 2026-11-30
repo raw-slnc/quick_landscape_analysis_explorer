@@ -93,6 +93,7 @@ off future backup reminders there and turn them back on in Specs.
   | GSI elevation tiles (Japan): best available, DEM1A 1 m, DEM5A 5 m, DEM10B 10 m | 1–10 m | Geospatial Information Authority of Japan (国土地理院標高タイル) |
   | VIRTUAL SHIZUOKA LP/Grid DTM (Shizuoka) | 0.5 m | Shizuoka Prefecture, CC BY 4.0 |
   | Nagano Sabo R3-4 DEM / Nagano Rinmu DEM (Nagano) | 0.5 m | Nagano Prefecture (see the dataset pages on G空間情報センター) |
+  | Gifu published elevation grids | varies by sheet (0.5–5 m) | Gifu Prefecture; [map terms](https://gis-gifu.jp/gifu/Agreement?IsPost=False&MapId=7&RequestPage=%2Fgifu%2FMap%3Fmid%3D7) require attribution and non-commercial use; survey approval may apply |
   | AHN4 DTM (Netherlands) | 0.5 m | Rijkswaterstaat / PDOK, CC0 |
   | IGN LiDAR HD MNT (France) | 0.5 m | IGN, Licence Ouverte / Open Licence (Etalab 2.0) |
   | Rhineland-Palatinate DGM1 (Germany) | 1 m | ©GeoBasis-DE / LVermGeoRP (year obtained), dl-de/by-2-0, www.lvermgeo.rlp.de |
@@ -107,7 +108,7 @@ off future backup reminders there and turn them back on in Specs.
   verändert").
 
   DEM tiles are kept for reuse once fetched: VIRTUAL SHIZUOKA, the two
-  Nagano DEMs, Rhineland-Palatinate and Bavaria DGM1, GSI elevation tiles
+  Nagano DEMs, Gifu elevation grids, Rhineland-Palatinate and Bavaria DGM1, GSI elevation tiles
   and AWS Terrain Tiles, and AHN4 and IGN LiDAR HD, which are read in
   chunks on a fixed grid (500 m and 1 km square) so the same place gives
   the same chunks (LINZ is read in parts of large files and is not kept). While QGIS runs, they are
@@ -128,22 +129,33 @@ off future backup reminders there and turn them back on in Specs.
   the tiles kept in the folder chosen in the advanced settings, without the
   network. A second list below the source chooses whose tiles (for
   example VIRTUAL SHIZUOKA, 231 tiles), and the preview shows the area they
-  cover with a mesh. They are handled as when fetched (the newest survey on
+  cover with a mesh. The preview stays where it is; an option in the
+  advanced settings fits it to all the kept tiles when they are chosen
+  (tiles far apart then show as small specks). They are handled as when fetched (the newest survey on
   top, older ones filling its gaps; GSI's best available from 1 m down to
   10 m), but nothing missing is fetched: like a local DEM, the part without
   kept tiles is left blank. The DEM for the GeoPDF still fills its gaps
   from the network.
 
-  While IGN LiDAR HD, Rhineland-Palatinate or Bavaria DGM1, LINZ or AHN4
-  is chosen, the preview shows a mesh where the source has data, cut to the
-  preview, and a dark dashed line shows the region the source is for (the
-  state, or the country's mainland). The mesh is a guide only: a tile can
-  still hold cells without values. It comes from the sources' own tile
-  lists, kept in the plugin (`terrain/data/coverage/`) and brought up to
-  date in the background when a source is chosen, at most weekly for
-  France and monthly for the others. For France (new tiles) and Bavaria (a
-  newer list, about 4 MB), only a count or a date is read, and the Status
-  section asks before fetching more. An analysis also brings the mesh up to
+  The preview combines the coverage guides of the regional sources in
+  view, including Shizuoka, as a mesh (a black outline on white, blue
+  hatching), whichever source is chosen: the mesh follows the view only.
+  Choosing a regional source adds a dashed line around its region (the
+  state, prefecture, or the country's mainland). A local DEM file or the
+  QLAE folder shows its own area instead. The mesh is a guide only: a
+  published tile can hold heights in only part of it. Where tiles are kept
+  (the QLAE folder, or this session's tiles), the mesh shows where they
+  hold heights, worked out once in the background. Shizuoka uses the whole
+  prefecture's 2025 N03 outline as its guide; coastal cells can still be
+  missing. The gridded meshes come from the sources' own tile lists, kept in
+  the plugin (`terrain/data/coverage/`). France, Germany, and New Zealand
+  meshes are brought up to date when a
+  source is chosen, at most weekly for France and monthly for the others.
+  The Nagano meshes are built from the published ZIP catalogues and updated
+  with the plugin; they are not checked in the background. For France (new
+  tiles) and Bavaria (a newer list, about 4 MB), only a count or a date is
+  read, and the Status section asks before fetching more. An analysis also
+  brings the mesh up to
   date with no more network: Rhineland-Palatinate and LINZ from the list it
   reads anyway, Bavaria with the tiles it fetched. The updated lists are
   kept in the QGIS profile. AHN4's mesh is the country itself, from the
@@ -156,6 +168,23 @@ off future backup reminders there and turn them back on in Specs.
   data sources:
   https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf
   — the outlines were simplified (changed) for this plugin.
+  The Shizuoka and Nagano outlines are simplified from the 2025 N03
+  administrative areas:
+  [MLIT National Land Numerical Information](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html),
+  CC BY 4.0 (modified for this plugin).
+  The Gifu mesh was made from 3,386 grid-ZIP links in the prefecture's
+  elevation map on 2026-11-30. It shows linked sheets, about 90.7% of the
+  prefecture's administrative area; a linked ZIP may still have no usable
+  grid. Its outline is also simplified from the 2025 N03 area. Gifu data
+  need explicit acceptance of the map terms before analysis. The plugin
+  reads fixed-width LEM grids or coordinate CSV/TXT and converts them to
+  GeoTIFF. A sheet can hold several surveys: the finest resolution is
+  used, the newest survey on top, and cells it leaves empty are filled
+  from coarser LEM grids of the sheet (for example 2013 1 m data around a
+  2019 0.5 m survey, including river margins), so the DEM has fewer holes.
+  Points that a text grid flags -9999 are treated as no data, as the
+  matching LEM does. Only the needed file is downloaded from a ZIP. Two
+  sheets can be fetched and converted concurrently.
 
   Regional analyses: where a country has one, a check, "Regional", appears
   under the analysis checks while the preview is in that country (greyed
@@ -169,16 +198,26 @@ off future backup reminders there and turn them back on in Specs.
 
   Details: [The Netherlands](docs/regions/netherlands.md)
 
-  The two Nagano index files in `terrain/data/` were made by the author
-  from public data on
-  G空間情報センター: `nagano_sabo_dem_index.json` from the ZIP central
-  directories of the Sabo Division 0.5 m DEM
-  (https://www.geospatial.jp/ckan/dataset/r3-4-50cmdem), and
-  `nagano_rinmu_sheet_index.json` from the index map Shapefiles of the
-  Forestry Department 0.5 m DEM
-  (https://www.geospatial.jp/ckan/dataset/nagano-dem). They hold only which
-  tile is in which package or sheet, used to pick the tiles to download; the
-  DEM data itself is not bundled.
+  The Nagano index files in `terrain/data/` were made by the author from
+  public data on G空間情報センター, for the Sabo Division 0.5 m DEM
+  (https://www.geospatial.jp/ckan/dataset/r3-4-50cmdem) and the Forestry
+  Department 0.5 m DEM (https://www.geospatial.jp/ckan/dataset/nagano-dem).
+  `nagano_sabo_tile_zips.json` and `nagano_rinmu_tile_zips.json` list which
+  ZIP holds each tile; they and the Nagano preview meshes were built by
+  `tools/build_nagano_coverage.py` from the ZIP central directories (89
+  Sabo ZIPs from the dataset's resource list and 12 Rinmu ZIPs, read one at
+  a time on 2026-11-30). A Sabo tile cut by municipal borders is in several
+  ZIPs, a part in each, and all of them are read. `nagano_rinmu_sheet_index.json`
+  is from the index map Shapefiles of the Forestry Department DEM, and
+  `nagano_sabo_dem_index.json` (an older index from the published tile list,
+  incomplete) is used only if the newer one is missing. They hold only
+  which tile is in which package or sheet; the DEM data itself is not
+  bundled. The meshes indicate published tiles, not valid elevation in
+  every pixel: a published tile can hold only part of its area (for
+  example G1-a7 in Nagiso, about a fifth).
+  `terrain/data/gifu_sheet_index.json` and the Gifu mesh contain only the
+  public sheet positions, not elevation values; `tools/build_gifu_coverage.py`
+  rebuilds them from the map's spatial-search results and the N03 boundary.
 
   Choosing "Local DEM file" opens the file chooser at once. The "…" button
   chooses another file, and the button at its right fits the preview to the
@@ -293,8 +332,11 @@ off future backup reminders there and turn them back on in Specs.
       is set to 0 m; land
       without heights (gaps in the survey, and the preview beyond the fetched
       DEM) is supplemented with DEM5A, then DEM10B; lakes and rivers are
-      interpolated from their banks; small holes are interpolated from around
-      them. Elsewhere, cells without heights are supplemented with AWS Terrain
+      interpolated from their banks, together with gaps within 20 m of them
+      (a survey often leaves rivers out wider than GSI's water areas, and
+      DEM5A there would stand as walls against the finer data); small holes,
+      including those on the shore (rocks in the surf, where DEM10B would
+      carry the cliff's height), are interpolated from around them. Elsewhere, cells without heights are supplemented with AWS Terrain
       Tiles (Terrarium) as they are (below 0 m: the sea floor, or land below
       sea level); small holes are interpolated. Heights in the DEM itself are
       kept as they are.
@@ -404,7 +446,7 @@ Copyright (C) 2026 Hideharu Masai
 ## Disclaimer
 
 - This plugin was not made by the providers of the DEM data (such as the
-  Geospatial Information Authority of Japan, Shizuoka Prefecture or Nagano
+  Geospatial Information Authority of Japan, Shizuoka Prefecture, Nagano or Gifu
   Prefecture), and is not endorsed or guaranteed by them.
 - Use of the fetched data and of the maps made from it must follow each
   provider's terms: show the source, and note any processing. For GSI

@@ -21,6 +21,7 @@ fetched first): the preview draws the layer itself meanwhile and switches to
 the copy once the level is known (ExportZoomFinder).
 """
 
+import functools
 import re
 
 from qgis.core import (
@@ -162,12 +163,21 @@ class ExportZoomFinder(QObject):
         self._done = True
         job, self._job = self._job, None
         if job is not None:
+            # No word from it after this: the finder may be gone by then.
+            try:
+                job.finished.disconnect()
+            except (TypeError, RuntimeError):
+                pass
             job.cancelWithoutBlocking()
 
     def _run(self, layer, then):
         job = _probe_job(layer, self._probe, self._crs, self._dpi)
         self._job = job
-        job.finished.connect(lambda: self._drawn(job, then))
+        # A partial, not a lambda over self: a closure's self was found
+        # empty when a late "finished" came in (QGIS 3.44, 2026-11-30,
+        # NameError "cannot access free variable 'self'"); a partial holds
+        # its objects itself.
+        job.finished.connect(functools.partial(self._drawn, job, then))
 
     def _drawn(self, job, then):
         if self._done or job is not self._job:
@@ -186,10 +196,7 @@ class ExportZoomFinder(QObject):
             if copy is None:
                 continue
             self._copy = copy
-            self._run(
-                copy,
-                lambda image, zoom=zoom: self._candidate_drawn(zoom, image),
-            )
+            self._run(copy, functools.partial(self._candidate_drawn, zoom))
             return
         self._finish(self._best[1] if self._best else None)
 

@@ -11,10 +11,14 @@ cells without a height are sorted out and given one:
 
 - the sea (inside GSI's water areas coded as sea, or where even DEM10B has
   no height): 0 m
-- small holes not touching water: interpolated from around them
+- small holes not touching lakes or rivers (also those on the shore):
+  interpolated from around them
 - land (gaps in the survey, the land beyond the fetched DEM): GSI DEM5A,
   then DEM10B, stretched to the grid
-- lakes and rivers: interpolated from their banks (a level surface)
+- lakes and rivers: interpolated from their banks (a level surface),
+  with the gaps within SHORE_MARGIN_M of them (a survey often leaves
+  the water out wider than GSI's water areas): a coarse DEM there
+  would stand as walls against the fine data in 3D
 
 Outside Japan, where there are no GSI data, AWS Terrain Tiles (Mapzen
 Terrarium, worldwide, a few metres to tens of metres) are used instead:
@@ -62,9 +66,15 @@ TERRARIUM_URL = (
 )
 TERRARIUM_MAX_ZOOM = 14
 TERRARIUM_MIN_ZOOM = 10
-# Holes not touching water up to this many cells are interpolated.
+# Holes not touching lakes or rivers up to this many cells are interpolated.
 SMALL_HOLE_MAX_PX = 100
 SMALL_HOLE_SEARCH_PX = 20
+# Gaps this close to a lake or river (not the sea) are its margins: a
+# survey leaves water out wider than GSI's water areas. They are filled
+# from the banks like the water; a coarse DEM there differs from the fine
+# data by metres and stands as walls in 3D (Gifu 0.5 m, 2026-11-30: steps
+# up to 8.3 m, none above the data's own 2.2 m once filled from the banks).
+SHORE_MARGIN_M = 20.0
 # Tiles fetched at most for one layer (water areas lower their zoom for
 # wider areas; the coarse DEMs are skipped beyond it).
 MAX_TILES = 200
@@ -150,6 +160,12 @@ class _Grid:
                 xs.append(mx)
                 ys.append(my)
         return min(xs), min(ys), max(xs), max(ys)
+
+    def cell_metres(self):
+        """The cell's width on the ground, in metres (near the centre)."""
+        xmin, ymin, xmax, ymax = self.mercator_bounds()
+        latitude = math.atan(math.sinh((ymin + ymax) / 2.0 / 6378137.0))
+        return (xmax - xmin) * math.cos(latitude) / self.shape[1]
 
     def raster(self, data_type):
         rows, cols = self.shape
@@ -359,11 +375,27 @@ def _fill(data, grid, check):
     lake_river = missing & water & ~sea
     unknown = missing & ~water
 
-    # Small holes not touching water: from around them.
+    # Margins of lakes and rivers: from the banks with the water below.
+    inland_water = water & (codes != SEA_VT_CODE)
+    if unknown.any() and inland_water.any():
+        near = inland_water
+        reach = int(math.ceil(SHORE_MARGIN_M / max(grid.cell_metres(), 1e-6)))
+        for _ in range(min(reach, max(data.shape))):
+            near = _dilate8(near)
+        margin = unknown & near
+        lake_river |= margin
+        unknown &= ~margin
+
+    # Small holes not touching lakes or rivers: from the data around them.
+    # This includes those on the shore (rocks in the surf): DEM10B there
+    # carries the height of the cliff behind and stands as a pillar in the
+    # sea (2026-11-30: 12.9 m between a 0.3 m beach and the sea).
     if unknown.any():
         labels, count = _label(unknown)
         sizes = np.bincount(labels.ravel(), minlength=count + 1)
-        small = (sizes <= SMALL_HOLE_MAX_PX) & ~_touching(labels, count, water)
+        small = (sizes <= SMALL_HOLE_MAX_PX) & ~_touching(
+            labels, count, inland_water
+        )
         small[0] = False
         small_px = small[labels]
         del labels

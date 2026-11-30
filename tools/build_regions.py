@@ -10,11 +10,19 @@ outlines were simplified.
 The Netherlands: the national boundary (Landgebied) of PDOK's Bestuurlijke
 Gebieden (Kadaster, from the BRK), CC BY 4.0, read from its WFS.
 
+Nagano: the 2025 N03 administrative area from MLIT's National Land Numerical
+Information, simplified to 100 m in EPSG:6676.
+Shizuoka: the 2025 N03 administrative area, simplified to 100 m in EPSG:6676.
+
 Run from the folder holding the plugin's folder:
     python3 -m quick_landscape_analysis_explorer.tools.build_regions \\
         DE_VG2500.gpkg YEAR
     python3 -m quick_landscape_analysis_explorer.tools.build_regions \\
         --netherlands YEAR
+    python3 -m quick_landscape_analysis_explorer.tools.build_regions \\
+        --nagano N03-20250101_20_GML.zip
+    python3 -m quick_landscape_analysis_explorer.tools.build_regions \\
+        --shizuoka N03-20250101_22_GML.zip
 YEAR: the year the data was obtained (for the credit).
 """
 
@@ -87,6 +95,119 @@ NL_WFS = (
 NL_TOLERANCE_M = 50.0
 
 
+def nagano(zip_path):
+    """Make the outline from MLIT's Nagano N03 administrative polygons."""
+    from osgeo import osr
+
+    filename = os.path.basename(zip_path).removesuffix("_GML.zip")
+    shape_path = "/vsizip/{}/{}.shp".format(
+        os.path.abspath(zip_path), filename
+    )
+    source = ogr.Open(shape_path)
+    if source is None:
+        raise ValueError("Could not open Nagano N03 shapefile: " + shape_path)
+    shapes = ogr.Geometry(ogr.wkbMultiPolygon)
+    for feature in source.GetLayer(0):
+        shapes.AddGeometry(feature.GetGeometryRef().Clone())
+    outline = shapes.UnionCascaded()
+    from_crs = osr.SpatialReference()
+    from_crs.ImportFromEPSG(4326)
+    from_crs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    to_crs = osr.SpatialReference()
+    to_crs.ImportFromEPSG(6676)
+    to_crs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    outline.Transform(osr.CoordinateTransformation(from_crs, to_crs))
+    outline = outline.SimplifyPreserveTopology(TOLERANCE_M)
+    # Whole metres suffice for this visual guide and keep the file small.
+    wkt = re.sub(
+        r"-?\d+\.\d+",
+        lambda match: str(round(float(match.group()))),
+        outline.ExportToWkt(),
+    )
+    folder = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "terrain", "data", "regions",
+    )
+    for key in ("nagano_sabo", "nagano_rinmu"):
+        target = os.path.join(folder, key + ".json")
+        with open(target, "w", encoding="utf-8") as handle:
+            json.dump(
+                {
+                    "key": key,
+                    "name": "Nagano Prefecture",
+                    "epsg": 6676,
+                    "wkt": wkt,
+                    "source": (
+                        "MLIT National Land Numerical Information N03 "
+                        "(2025), simplified"
+                    ),
+                    "credit": "国土交通省 国土数値情報 行政区域データ（2025年）を加工",
+                },
+                handle,
+                ensure_ascii=False,
+            )
+        print("{}: {} vertices, {} bytes".format(
+            key, wkt.count(","), os.path.getsize(target)
+        ))
+
+
+def shizuoka(zip_path):
+    """Make the browsing outline from MLIT's Shizuoka N03 polygons."""
+    from osgeo import osr
+
+    archive = os.path.abspath(zip_path)
+    filename = os.path.basename(archive).removesuffix("_GML.zip")
+    shape_path = "/vsizip/{}/{}.shp".format(archive, filename)
+    source = ogr.Open(shape_path)
+    if source is None:
+        raise ValueError(
+            "Could not open Shizuoka N03 shapefile: " + shape_path
+        )
+    layer = source.GetLayer(0)
+    from_crs = layer.GetSpatialRef()
+    from_crs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    to_crs = osr.SpatialReference()
+    to_crs.ImportFromEPSG(6676)
+    to_crs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    transform = osr.CoordinateTransformation(from_crs, to_crs)
+    polygons = ogr.Geometry(ogr.wkbMultiPolygon)
+    for feature in layer:
+        geometry = feature.GetGeometryRef().Clone()
+        geometry.Transform(transform)
+        if ogr.GT_Flatten(geometry.GetGeometryType()) == ogr.wkbMultiPolygon:
+            for index in range(geometry.GetGeometryCount()):
+                polygons.AddGeometry(geometry.GetGeometryRef(index))
+        else:
+            polygons.AddGeometry(geometry)
+    outline = polygons.UnionCascaded().SimplifyPreserveTopology(TOLERANCE_M)
+    if not outline.IsValid():
+        raise ValueError("Shizuoka outline is invalid")
+    folder = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "terrain", "data", "regions",
+    )
+    target = os.path.join(folder, "vs_lp.json")
+    with open(target, "w", encoding="utf-8") as handle:
+        json.dump(
+            {
+                "key": "vs_lp",
+                "name": "Shizuoka Prefecture",
+                "epsg": 6676,
+                "wkt": outline.ExportToWkt(),
+                "source": (
+                    "MLIT National Land Numerical Information N03 "
+                    "(2025), simplified"
+                ),
+                "credit": "国土交通省 国土数値情報 行政区域データ（2025年）を加工",
+            },
+            handle,
+            ensure_ascii=False,
+        )
+    print("vs_lp: {} vertices, {} bytes".format(
+        outline.ExportToWkt().count(","), os.path.getsize(target)
+    ))
+
+
 def netherlands(year):
     import urllib.request
 
@@ -137,5 +258,9 @@ def netherlands(year):
 if __name__ == "__main__":
     if sys.argv[1] == "--netherlands":
         netherlands(sys.argv[2])
+    elif sys.argv[1] == "--nagano":
+        nagano(sys.argv[2])
+    elif sys.argv[1] == "--shizuoka":
+        shizuoka(sys.argv[2])
     else:
         main(sys.argv[1], sys.argv[2])

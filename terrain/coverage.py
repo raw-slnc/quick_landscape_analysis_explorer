@@ -1,17 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Where a regional network DEM source has data, shown as a mesh on the
-preview while the source is chosen.
+"""Where regional network DEM sources have data, shown as a mesh on the
+preview before a choice and for the chosen source afterward.
 
 The coverage is kept as a grid of the source's own tiles (1 km in France
 and Rhineland-Palatinate, the Topo50 sheets in New Zealand): one bit for
 each tile, have or not. A grid ships with the plugin (terrain/data/
-coverage/, made by tools/build_coverage.py) and is brought up to date while
-QGIS runs, at most once a run for each source, in a background thread: a
+coverage/, made by tools/build_coverage.py or
+tools/build_nagano_coverage.py). France, Germany and New Zealand grids are
+brought up to date while QGIS runs, at most once a run for each source,
+in a background thread: a
 small question first (a count, or the source's list), and only when it has
 changed, the new tiles (France: those published after the grid's date) or
 the whole list again. The updated grid is kept in the QGIS profile, not in
-the plugin's folder. The Netherlands is covered whole: no grid, QGIS's
-world map is used.
+the plugin's folder. Nagano grids are refreshed when the plugin is built,
+not while QGIS runs. The Netherlands and Shizuoka use whole-area outlines
+instead of grids.
 
 Only the part of a grid under the preview is turned into a shape, so the
 mesh stays light however large the coverage is. No QGIS API here except
@@ -56,7 +59,11 @@ WHOLE_COUNTRY = {
     for key, source in sources.SOURCES.items()
     if "whole_country" in source.get("coverage", {})
 }
-KEYS = tuple(GRIDS) + tuple(WHOLE_COUNTRY)
+WHOLE_REGION = tuple(
+    key for key, source in sources.SOURCES.items()
+    if source.get("coverage", {}).get("whole_region")
+)
+KEYS = tuple(GRIDS) + tuple(WHOLE_COUNTRY) + WHOLE_REGION
 
 
 class Coverage:
@@ -460,7 +467,13 @@ def build(key, check=None, progress=None):
 # How often a source is checked, in days, and whether the Status section
 # asks before the update is fetched (it can take a while): from the
 # country files.
-CHECK_DAYS = {key: grid["check_days"] for key, grid in GRIDS.items()}
+# Some packaged meshes (Nagano) are rebuilt from many large ZIP catalogues
+# for a release, rather than checked whenever their source is selected.
+CHECK_DAYS = {
+    key: grid["check_days"]
+    for key, grid in GRIDS.items()
+    if grid.get("check_days")
+}
 ASK_FIRST = tuple(key for key, grid in GRIDS.items() if grid.get("ask_first"))
 _CHECKED_FILE = "checked.json"
 

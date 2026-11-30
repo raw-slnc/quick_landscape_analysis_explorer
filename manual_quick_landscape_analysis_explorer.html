@@ -154,7 +154,7 @@
           <tr><th>移動・拡大縮小</th><td>ドラッグで移動、ホイールで拡大縮小（「地図操作（1）」）。縮小は、地球全体が紙面の幅か高さに収まる所までです。</td></tr>
           <tr><th>中心スナップ</th><td>プレビューの中心から 45 px 以内では赤い十字がマウスに付き、15 px 以内で中心に吸い付きます。その状態のホイールは中心を基準に拡大縮小するので、紙面の中心が動きません。</td></tr>
           <tr><th>ポリゴン選択（2）</th><td>解析範囲のポリゴンを選びます。クリックで選択、ドラッグで範囲選択、Shift で追加、Ctrl で選択または解除。「ポリゴン選択を解除」で外します。</td></tr>
-          <tr><th>QGIS との受け渡し</th><td>最初の表示は QGIS のメイン地図に合わせます。その後はプレビューだけで動かせます。ボタンで、メイン地図から中心・座標系・縮尺を取り直すことと、メイン地図をプレビューの範囲に合わせることができます。</td></tr>
+          <tr><th>QGIS との受け渡し</th><td>最初の表示は QGIS のメイン地図に合わせます。その後はプレビューだけで動かせます。ボタンで、メイン地図から中心・座標系・縮尺を取り直すことと、（解析管理では）メイン地図をプレビューの中心と縮尺に合わせることができます。</td></tr>
           <tr><th>用紙</th><td>A5〜A0 と縦・横を選べます。用紙を変えると紙面縮尺が変わります。GeoPDF と画像も、選んだ用紙の大きさで書き出します。</td></tr>
           <tr><th>ベースマップ・オーバーレイ</th><td>プレビューの下で、プロジェクトのレイヤーから選びます。QGIS のスタイルのまま描きます。ベースマップは解析の下、オーバーレイは解析の上です。</td></tr>
           <tr><th>窓の上の表示</th><td>「国 - 地域：緯度, 経度」。選んだ DEM 取得元の国・地域（ローカル DEM や全世界の取得元では、QGIS の世界地図による中心の国）と、プレビューの中心（WGS84）です。</td></tr>
@@ -189,6 +189,7 @@
           <tr><td>国土地理院 標高タイル：利用可能な最高解像度・DEM1A 1 m・DEM5A 5 m・DEM10B 10 m</td><td>1〜10 m</td><td>国土地理院（国土地理院標高タイル）</td></tr>
           <tr><td>VIRTUAL SHIZUOKA LP/Grid 0.5 m DTM（静岡県）</td><td>0.5 m</td><td>静岡県、CC BY 4.0</td></tr>
           <tr><td>長野県 砂防課 R3-4 0.5 m DEM・林務部 0.5 m DEM（長野県）</td><td>0.5 m</td><td>長野県（G空間情報センターのデータセットのページを参照）</td></tr>
+          <tr><td>岐阜県 公開グリッド標高データ</td><td>図郭により異なる（0.5〜5 m）</td><td>岐阜県。<a href="https://gis-gifu.jp/gifu/Agreement?IsPost=False&amp;MapId=7&amp;RequestPage=%2Fgifu%2FMap%3Fmid%3D7">利用条件</a>：出典表示・非営利利用。用途により測量法上の承認が必要</td></tr>
           <tr><td>AHN4 DTM（オランダ）</td><td>0.5 m</td><td>Rijkswaterstaat / PDOK、CC0</td></tr>
           <tr><td>IGN LiDAR HD MNT（フランス）</td><td>0.5 m</td><td>IGN、Licence Ouverte / Open Licence（Etalab 2.0）</td></tr>
           <tr><td>ラインラント＝プファルツ DGM1（ドイツ）</td><td>1 m</td><td>©GeoBasis-DE / LVermGeoRP（取得年）、dl-de/by-2-0</td></tr>
@@ -198,7 +199,8 @@
         </table>
         <ul>
           <li>VIRTUAL SHIZUOKA とラインラント＝プファルツは、タイルの最新の測量の欠けを古い測量で補います。使った測量年は印刷レイアウトに出ます。</li>
-          <li>フランス・ドイツ・ニュージーランド・オランダの取得元を選んでいる間は、データのある範囲を網目で、取得元の地域を暗い破線で示します。網目は目安です（タイルの中に値のないセルがあることもあります）。</li>
+          <li>プレビュー内にある静岡県・長野県・岐阜県・フランス・ドイツ・ニュージーランド・オランダの範囲を、取得元の選択に関係なく、まとめて網目で示します。地域の取得元を選ぶと、その地域の境界を破線で足します（ローカルDEMとQLAEフォルダは、そのデータのある範囲を示します）。網目は公開タイルのある範囲で、タイルの一部にしか標高が無いこともあります。保存済みのタイルは、標高のある所だけを網目で示します（初めの1回は裏で調べます）。静岡県は県全域の輪郭を目安に使い、海岸部などにデータの欠けがある場合があります。岐阜県の網目はグリッドZIPのリンクがある図郭です。ZIPに利用できる格子がない図郭もあります。</li>
+          <li>岐阜県のデータは実行前に利用条件への同意を求めます。公開図郭は県全域ではありません。LEM形式と座標付きCSV・TXTをGeoTIFFに変換して使います。1つの図郭に複数の測量があるときは、いちばん細かい解像度の新しい測量を使い、値のない所（川の縁など）を同じ図郭の粗いLEM（例：2019年0.5 mの周りを2013年1 m）で埋めます。</li>
           <li>「ローカル DEM ファイル」を選ぶとすぐにファイルを選ぶ画面が開きます。「…」で別のファイルを、その右のボタンでプレビューをローカル DEM に合わせ直します。</li>
           <li>位置情報のない DEM（CAD の DXF・DWG、位置や座標系のないラスター）は、選ぶと変換の窓が開きます。座標系・X と Y の入れ替え・単位を選ぶと、ファイルの座標をその座標系の値として DEM に変換し、ダウンロードした DEM と比べて合っているかを「状態」に示します（参考の機能です）。</li>
         </ul>
@@ -218,11 +220,11 @@
       <section id="ja-reuse">
         <h2>6. DEM の再利用</h2>
         <ul>
-          <li>一度取得した DEM のタイルは残し、同じ場所の解析では足りない分だけを取得します。対象：VIRTUAL SHIZUOKA、長野県の2種、ラインラント＝プファルツとバイエルン DGM1、国土地理院の標高タイル、AWS Terrain Tiles、AHN4 と IGN LiDAR HD（決まった格子で区切って保存）。LINZ は残しません。</li>
+          <li>一度取得した DEM のタイルは残し、同じ場所の解析では足りない分だけを取得します。対象：VIRTUAL SHIZUOKA、長野県の2種、岐阜県のグリッド、ラインラント＝プファルツとバイエルン DGM1、国土地理院の標高タイル、AWS Terrain Tiles、AHN4 と IGN LiDAR HD（決まった格子で区切って保存）。LINZ は残しません。</li>
           <li>保存先は初期では、QGIS を起動している間だけのフォルダ（<code>&lt;プロジェクト&gt;/quick_landscape_analysis/dem_session/</code>）です。QGIS を起動し直した後の解析で片付けます。</li>
           <li>「地域」の右の歯車（詳細設定）で自分のフォルダ（QLAE フォルダ）を選ぶと、消すまでそこに残ります。</li>
           <li>測量年を持つ取得元（VIRTUAL SHIZUOKA、ラインラント＝プファルツ）は、毎回測量年を確かめて新しい測量があれば取得します。</li>
-          <li>DEM の取得元に「QLAE フォルダ」（ローカルの下）を選ぶと、保存したタイルだけでネットワークを使わずに解析します。下の一覧でどの取得元のタイルを使うかを選び、プレビューに範囲を網目で示します。タイルのない部分は空白のままです（GeoPDF 用の DEM だけはネットワークで補います）。</li>
+          <li>DEM の取得元に「QLAE フォルダ」（ローカルの下）を選ぶと、保存したタイルだけでネットワークを使わずに解析します。下の一覧でどの取得元のタイルを使うかを選び、プレビューに範囲を網目で示します。プレビューは動きません。詳細設定で、選んだときに保存済みの範囲全体へプレビューを合わせるようにもできます（離れた場所のタイルは小さな点になります）。タイルのない部分は空白のままです（GeoPDF 用の DEM だけはネットワークで補います）。</li>
           <li>解析の後、「状態」に使い回したタイルと取得したタイルの数が出ます。</li>
         </ul>
       </section>
@@ -301,7 +303,7 @@
 
         <div class="country">
           <h3>日本</h3>
-          <p>使える DEM 取得元：VIRTUAL SHIZUOKA、国土地理院 DEM1A 1 m、長野県の 0.5 m DEM（砂防課・林務部）。ほかの取得元ではチェックが灰色になります。どちらも試作です。</p>
+          <p>使える DEM 取得元：VIRTUAL SHIZUOKA、国土地理院 DEM1A 1 m、長野県の 0.5 m DEM（砂防課・林務部）、岐阜県のグリッド標高データ。ほかの取得元ではチェックが灰色になります。どちらも試作です。</p>
           <table>
             <tr><th>CS Valley（ゲート高・低）</th><td>CS立体図のうち、沢・湧水・窪地など凹んで見える所（CS立体図が青く塗る所）だけを残し、ほかは薄くしたもの。ゲートが高いほど、強い凹みだけを残します。CS立体図とは排他です。</td></tr>
             <tr><th>沢の成立（MFD）</th><td>谷に集まる水の量（MFD で上から流れ込む面積）を水色で示し、CS Valley の凹みが沢として成り立っているかを読むためのもの。CS Valley の上に置きます。
@@ -331,7 +333,7 @@
       <section id="ja-about">
         <h2>12. このプラグインについて</h2>
         <ul>
-          <li>このプラグインは DEM の提供者（国土地理院、静岡県、長野県など）が作ったものではなく、提供者の承認や保証はありません。</li>
+          <li>このプラグインは DEM の提供者（国土地理院、静岡県、長野県、岐阜県など）が作ったものではなく、提供者の承認や保証はありません。</li>
           <li>取得したデータと、それから作った図の利用は、各提供者の条件（出典の表示、加工の明示）に従ってください。国土地理院の標高タイルは、<a href="https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html">国土地理院の利用規約</a>と測量法に従ってください。</li>
           <li>結果は下見のために DEM から計算したもので、現地と違うことがあります。現地で確かめてください。</li>
           <li>傾斜の色区分と流域の r.watershed の設定（MFD、収束 5）は、林野庁の森林ゾーニング支援ツール もりぞん（MORIZON）原版（Copyright (C) 2021 MIERUNE Inc.）から取っています。もりぞん（MORIZON）原版のコードは使用していません。</li>
@@ -389,7 +391,7 @@
           <tr><th>Pan and zoom</th><td>Drag to pan, wheel to zoom ("Map navigation (1)"). Zooming out stops where the whole earth fills the sheet's width or height.</td></tr>
           <tr><th>Centre snap</th><td>Within 45 px of the preview's centre a red cross follows the mouse, and within 15 px it snaps to the centre. The wheel then zooms about the centre, so the sheet's centre stays in place.</td></tr>
           <tr><th>Select polygon (2)</th><td>Selects the polygons of the analysis area: click to select, drag to select a range, Shift adds, Ctrl selects or deselects. "Clear polygon selection" clears it.</td></tr>
-          <tr><th>With QGIS</th><td>The first view follows the QGIS main map; then the preview moves on its own. Buttons get the centre, CRS and scale from the main map again, and fit the main map to the preview.</td></tr>
+          <tr><th>With QGIS</th><td>The first view follows the QGIS main map; then the preview moves on its own. Buttons get the centre, CRS and scale from the main map again, and (in analysis management) set the main map to the preview's centre and scale.</td></tr>
           <tr><th>Paper</th><td>A5 to A0, portrait or landscape. Changing the paper changes the paper scale; the GeoPDF and the image use the chosen size.</td></tr>
           <tr><th>Base map and overlay</th><td>Chosen below the preview from the project's layers, drawn with their QGIS styles. The base map is under the analysis, the overlay above it.</td></tr>
           <tr><th>Top of the window</th><td>"country - region: latitude, longitude": the country and region of the chosen DEM source (for a local DEM or the global source, the country at the preview centre from QGIS's world map), and the preview centre (WGS84).</td></tr>
@@ -424,6 +426,7 @@
           <tr><td>GSI elevation tiles: best available, DEM1A 1 m, DEM5A 5 m, DEM10B 10 m</td><td>1–10 m</td><td>Geospatial Information Authority of Japan (国土地理院標高タイル)</td></tr>
           <tr><td>VIRTUAL SHIZUOKA LP/Grid 0.5 m DTM (Shizuoka)</td><td>0.5 m</td><td>Shizuoka Prefecture, CC BY 4.0</td></tr>
           <tr><td>Nagano Sabo R3-4 0.5 m DEM / Nagano Rinmu 0.5 m DEM (Nagano)</td><td>0.5 m</td><td>Nagano Prefecture (see the dataset pages on G空間情報センター)</td></tr>
+          <tr><td>Gifu published elevation grids</td><td>varies by sheet (0.5–5 m)</td><td>Gifu Prefecture; <a href="https://gis-gifu.jp/gifu/Agreement?IsPost=False&amp;MapId=7&amp;RequestPage=%2Fgifu%2FMap%3Fmid%3D7">map terms</a> require attribution and non-commercial use; survey approval may apply</td></tr>
           <tr><td>AHN4 DTM (Netherlands)</td><td>0.5 m</td><td>Rijkswaterstaat / PDOK, CC0</td></tr>
           <tr><td>IGN LiDAR HD MNT (France)</td><td>0.5 m</td><td>IGN, Licence Ouverte / Open Licence (Etalab 2.0)</td></tr>
           <tr><td>Rhineland-Palatinate DGM1 (Germany)</td><td>1 m</td><td>©GeoBasis-DE / LVermGeoRP (year obtained), dl-de/by-2-0</td></tr>
@@ -433,7 +436,8 @@
         </table>
         <ul>
           <li>VIRTUAL SHIZUOKA and Rhineland-Palatinate fill gaps in a tile's newest survey from older surveys; the survey years used are shown on the print layout.</li>
-          <li>While a source in France, Germany, New Zealand or the Netherlands is chosen, the preview shows a mesh where it has data and a dark dashed line around its region. The mesh is a guide only (a tile can still hold cells without values).</li>
+          <li>The preview combines the coverage guides in view for Shizuoka, Nagano, Gifu, France, Germany, New Zealand and the Netherlands as a mesh, whichever source is chosen. Choosing a regional source adds a dashed outline of its region (a local DEM or the QLAE folder shows where its data are). The mesh marks published tiles, and a tile can hold heights in only part of it; kept tiles are shown where they hold heights (worked out once in the background). Shizuoka uses the whole-prefecture outline as a guide; coastal cells may be missing. Gifu's mesh marks linked grid ZIPs; some ZIPs contain no usable grid.</li>
+          <li>Gifu data require acceptance of the map terms before analysis. Published grid ZIPs do not cover the whole prefecture. Fixed-width LEM and coordinate CSV/TXT grids are converted to GeoTIFF. Where a sheet holds several surveys, the finest and newest is used and cells it leaves empty (river margins, for example) are filled from the sheet's coarser LEM grids (for example 2013 1 m data around a 2019 0.5 m survey).</li>
           <li>Choosing "Local DEM file" opens the file chooser at once. "…" chooses another file; the button at its right fits the preview to the local DEM again.</li>
           <li>A DEM without a position (CAD DXF or DWG, a raster without georeferencing or CRS) opens a conversion window when chosen. With the coordinate system, X/Y swap and units chosen, the file's coordinates are taken as values of that system; the result is compared with a downloaded DEM, and the Status section shows how well they agree (a reference feature).</li>
         </ul>
@@ -453,11 +457,11 @@
       <section id="en-reuse">
         <h2>6. Reusing DEMs</h2>
         <ul>
-          <li>Fetched DEM tiles are kept, and an analysis of the same place fetches only the missing ones. Kept: VIRTUAL SHIZUOKA, the two Nagano DEMs, Rhineland-Palatinate and Bavaria DGM1, GSI elevation tiles, AWS Terrain Tiles, and AHN4 and IGN LiDAR HD (in chunks on a fixed grid). LINZ is not kept.</li>
+          <li>Fetched DEM tiles are kept, and an analysis of the same place fetches only the missing ones. Kept: VIRTUAL SHIZUOKA, the two Nagano DEMs, Gifu grids, Rhineland-Palatinate and Bavaria DGM1, GSI elevation tiles, AWS Terrain Tiles, and AHN4 and IGN LiDAR HD (in chunks on a fixed grid). LINZ is not kept.</li>
           <li>By default they are kept for the QGIS run in <code>&lt;project&gt;/quick_landscape_analysis/dem_session/</code>, removed by an analysis after QGIS is started again.</li>
           <li>In the advanced settings (the gear at the right of Region), a folder of your own (the QLAE folder) keeps them until you remove them.</li>
           <li>Sources with survey years (VIRTUAL SHIZUOKA, Rhineland-Palatinate) check the years every time and fetch a newer survey.</li>
-          <li>With "QLAE folder" (under Local) as the DEM source, an analysis uses only the kept tiles, without the network. A second list chooses whose tiles, and the preview shows their area with a mesh. Parts without tiles are left blank (only the DEM for the GeoPDF fills its gaps from the network).</li>
+          <li>With "QLAE folder" (under Local) as the DEM source, an analysis uses only the kept tiles, without the network. A second list chooses whose tiles, and the preview shows their area with a mesh. The preview stays where it is; an option in the advanced settings fits it to all the kept tiles when they are chosen (tiles far apart then show as small specks). Parts without tiles are left blank (only the DEM for the GeoPDF fills its gaps from the network).</li>
           <li>After an analysis, the Status section tells how many tiles were reused and downloaded.</li>
         </ul>
       </section>
@@ -536,7 +540,7 @@
 
         <div class="country">
           <h3>Japan</h3>
-          <p>For these DEM sources: VIRTUAL SHIZUOKA, GSI DEM1A 1 m, and the Nagano 0.5 m DEMs (Sabo, Rinmu); with another source the check is greyed. Both are prototypes.</p>
+          <p>For these DEM sources: VIRTUAL SHIZUOKA, GSI DEM1A 1 m, the Nagano 0.5 m DEMs (Sabo, Rinmu), and Gifu elevation grids; with another source the check is greyed. Both are prototypes.</p>
           <table>
             <tr><th>CS Valley (Gate High, Low)</th><td>The CS Map with only what it colours as hollows kept (streams, springs, hollows: what the CS Map draws blue), the rest faint. The higher the gate, the stronger a hollow must be to stay. Exclusive with each other and with the CS Map.</td></tr>
             <tr><th>Valley flow (MFD)</th><td>How much water gathers along the valleys (the area draining from above by MFD flow), in light blue, to read which hollows of the CS Valley have become streams. Drawn above the CS Valley.
@@ -566,7 +570,7 @@
       <section id="en-about">
         <h2>12. About this plugin</h2>
         <ul>
-          <li>This plugin was not made by the providers of the DEM data (such as the Geospatial Information Authority of Japan, Shizuoka Prefecture or Nagano Prefecture), and is not endorsed or guaranteed by them.</li>
+          <li>This plugin was not made by the providers of the DEM data (such as the Geospatial Information Authority of Japan, Shizuoka Prefecture, Nagano Prefecture or Gifu Prefecture), and is not endorsed or guaranteed by them.</li>
           <li>Use of the fetched data and of the maps made from it must follow each provider's terms: show the source, and note any processing. For GSI elevation tiles, follow the <a href="https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html">GSI terms of use</a> and the Survey Act of Japan.</li>
           <li>The results are computed from DEMs for reconnaissance and can differ from the actual site. Check them in the field.</li>
           <li>The slope colour classes and the r.watershed settings for catchments (MFD, convergence 5) are taken from the original MORIZON, the forest zoning support tool of the Forestry Agency of Japan (Copyright (C) 2021 MIERUNE Inc.); no code of the original MORIZON is used.</li>

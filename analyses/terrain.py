@@ -13,6 +13,7 @@ import threading
 import traceback
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
 from osgeo import gdal, ogr, osr
@@ -26,6 +27,7 @@ from ..terrain.analysis import compute_hillshade, compute_slope_deg
 from ..terrain.cs_map import compute_cs_map
 from ..terrain import (
     dem_sources,
+    gifu_grid,
     kept_tiles,
     sources,
     local_convert,
@@ -251,8 +253,11 @@ def create_terrain_package(specification, context):
         final_dem[~mask] = np.nan
         valid_inside = mask & np.isfinite(final_dem)
         if not np.any(valid_inside):
+            # The mesh marks tiles (or a file's extent), and a tile can hold
+            # heights in only part of it: say so, not just "no heights".
             raise TerrainJobError(
-                "DEM does not contain valid elevations in the analysis area."
+                "DEM does not contain valid elevations in the analysis area. "
+                "A tile or file can hold heights in only part of its area."
             )
 
         hillshade = None
@@ -727,6 +732,10 @@ def _acquire_source(specification, acquisition_frame, temporary, context):
             return _fetch_nagano_loader(
                 key, specification, acquisition_frame, work_dir, context
             )
+        if key == "gifu_grid":
+            return _fetch_gifu_loader(
+                specification, acquisition_frame, work_dir, context
+            )
         if key in remote_dem.REMOTE_SOURCES:
             return _fetch_remote_loader(
                 key, specification, acquisition_frame, work_dir, context
@@ -968,12 +977,17 @@ def _fetch_nagano_loader(
         context.report("{}: locating...".format(prefix))
         incoming = store.incoming()
         try:
-            path = module.download_tile_tif(
-                code,
-                incoming,
-                cancel_cb=context.cancelled,
-                progress_cb=progress,
-            )
+            try:
+                path = module.download_tile_tif(
+                    code,
+                    incoming,
+                    cancel_cb=context.cancelled,
+                    progress_cb=progress,
+                )
+            except (OSError, RuntimeError, zipfile.BadZipFile) as error:
+                # Not "no tile": the service refused (HTTP 403 after many
+                # requests) or did not answer. Stop instead of going on.
+                raise TerrainJobError(NAGANO_SERVICE_ERROR) from error
             context.check()
             if path:
                 path = store.keep(key, None, code, path)
@@ -1001,6 +1015,109 @@ def _fetch_nagano_loader(
         "tiles_downloaded": store.downloaded,
         "tile_store": store.kind,
         "service": sources.get(key)["facts"]["service"],
+    }
+
+
+def _fetch_gifu_loader(specification, acquisition_frame, work_dir, context):
+    """Gifu's published sheets, converted from the best available grid."""
+    key = "gifu_grid"
+    bbox = _source_envelope(
+        acquisition_frame, specification, _epsg_wkt(2449), 0.5
+    )
+    remote_dem.check_size(bbox, 0.5)
+    codes = sorted(gifu_grid.tiles_for_extent(*bbox))
+    if not codes:
+        raise TerrainJobError(
+            "No published Gifu elevation grids cover the analysis area."
+        )
+    store = _tile_store(specification, context)
+    paths, missing, pending = [], [], []
+    for number, code in enumerate(codes, start=1):
+        context.check()
+        kept = store.find(key, None, code)
+        if kept:
+            store.reused += 1
+            paths.append(kept)
+            continue
+        if _offline(specification):
+            missing.append(code)
+            continue
+        pending.append((number, code, store.incoming()))
+
+    def fetch_one(item):
+        number, code, incoming = item
+        prefix = "Gifu DEM sheet {}/{} ({})".format(number, len(codes), code)
+
+        def progress(phase, place, detail):
+            if phase == "checking":
+                context.report("{}: checking...".format(prefix))
+            else:
+                done, total = detail
+                context.report("{}: downloading {:.0f}/{:.0f} MB...".format(
+                    prefix, done / 1e6, total / 1e6
+                ))
+
+        return gifu_grid.download_tile_tif(
+            code, incoming, cancel_cb=context.cancelled,
+            progress_cb=progress,
+        )
+
+    # With two sheets in flight, one may download while the other is
+    # decoded and written. Keep peak memory bounded for 0.5 m grids.
+    pool = ThreadPoolExecutor(max_workers=2)
+    try:
+        jobs = {pool.submit(fetch_one, item): item for item in pending}
+        for future in as_completed(jobs):
+            number, code, _incoming = jobs[future]
+            prefix = "Gifu DEM sheet {}/{} ({})".format(
+                number, len(codes), code
+            )
+            path = None
+            try:
+                context.check()
+                path = future.result()
+                context.check()
+                if path:
+                    path = store.keep(key, None, code, path)
+                    store.downloaded += 1
+            except remote_zip.Cancelled:
+                raise TerrainJobCancelled()
+            except (OSError, ValueError, RuntimeError, KeyError,
+                    zipfile.BadZipFile) as error:
+                context.report(
+                    "{}: unavailable ({})".format(prefix, error)
+                )
+                path = None
+            if path:
+                paths.append(path)
+            else:
+                missing.append(code)
+    finally:
+        # On a stop or an unexpected error, sheets not yet started are
+        # dropped; the one in progress finishes before its folder goes.
+        pool.shutdown(wait=True, cancel_futures=True)
+        for _number, _code, incoming in pending:
+            store.drop_incoming(incoming)
+    if not paths:
+        if _offline(specification):
+            raise TerrainJobError(NO_KEPT_TILES_ERROR)
+        raise TerrainJobError(
+            "No usable Gifu elevation grid could be fetched for this area."
+        )
+    path = _merge_or_single(paths, work_dir, key)
+    facts = sources.get(key)["facts"]
+    return _clip_fetched(path, acquisition_frame, specification), {
+        "kind": key,
+        "provider": facts["provider"],
+        "dataset": facts["dataset"],
+        "attribution": facts["attribution"],
+        "service": facts["service"],
+        "terms": facts["terms"],
+        "tiles": len(paths),
+        "missing_tiles": missing,
+        "tiles_reused": store.reused,
+        "tiles_downloaded": store.downloaded,
+        "tile_store": store.kind,
     }
 
 
@@ -1608,6 +1725,9 @@ DISK_FULL_ERROR = "disk_full"
 # The QLAE folder holds no tile of the chosen data over the analysis area
 # (the window words it).
 NO_KEPT_TILES_ERROR = "no_kept_tiles"
+# The Nagano DEM service refused (HTTP 403, after many requests) or did not
+# answer while its ZIPs were read: not the same as a tile it does not have.
+NAGANO_SERVICE_ERROR = "nagano_service"
 # Less free space than this in a folder after a failure: the disk was full.
 DISK_FULL_FREE_BYTES = 64 * 1024 * 1024
 
