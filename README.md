@@ -64,7 +64,8 @@ off future backup reminders there and turn them back on in Specs.
   centre (WGS84).
 - The left preview is an A-series sheet, portrait or landscape. Its first view
   follows the QGIS main map; it can then be panned and zoomed on its own, and
-  a button copies the main map's centre, CRS and scale again.
+  a button copies the main map's centre, CRS and scale again. Another button
+  sets the main map to the preview's centre and scale.
 - Zooming out of the preview stops where the whole earth (the Web Mercator
   world in the preview's CRS) fills the sheet's width or height; at that
   limit the view is held at the world's centre and further zooming out is

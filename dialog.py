@@ -1181,8 +1181,8 @@ class LandscapeExplorerDialog(QDialog):
         self.previewToolPanel = self._build_preview_tool_panel(status_row)
         self.mainViewButton = QToolButton(status_row)
         # The pair of icons QGIS print layouts use to match a map item and
-        # the main map: arrow into the frame here, out of it in analysis
-        # management (toMainViewButton).
+        # the main map: arrow into the frame here, out of it in
+        # toMainViewButton.
         self.mainViewButton.setIcon(
             QgsApplication.getThemeIcon("/mActionSetToCanvasExtent.svg")
         )
@@ -1233,8 +1233,8 @@ class LandscapeExplorerDialog(QDialog):
             self.previewToolPanel, 0, Qt.AlignmentFlag.AlignRight
         )
         right_layout.addWidget(self.mainViewButton)
-        # Analysis management: the preview is fixed to the analysis, so the
-        # sync goes the other way, from the preview to the main map.
+        # The other way, from the preview to the main map (both modes; in
+        # analysis management the only sync, the preview being fixed).
         self.toMainViewButton = QToolButton(status_row)
         self.toMainViewButton.setIcon(
             QgsApplication.getThemeIcon("/mActionViewExtentInCanvas.svg")
@@ -1246,7 +1246,6 @@ class LandscapeExplorerDialog(QDialog):
                 "QGISメイン地図をプレビューの中心と縮尺に合わせます。",
             )
         )
-        self.toMainViewButton.setVisible(False)
         self.toMainViewButton.clicked.connect(self._sync_main_from_preview)
         right_layout.addWidget(self.toMainViewButton)
         preview_layout.addWidget(status_row)
@@ -4963,7 +4962,6 @@ class LandscapeExplorerDialog(QDialog):
             self.previewOrientationButton,
         ):
             widget.setVisible(not managing)
-        self.toMainViewButton.setVisible(managing)
         # The preview is fixed to the analysis: its scale as text only, in
         # the same place (no area, no box to choose from).
         self.previewScaleCombo.setVisible(not managing)
@@ -5465,8 +5463,8 @@ class LandscapeExplorerDialog(QDialog):
         QTimer.singleShot(0, self._update_scale_suspension)
 
     def _sync_main_from_preview(self, *args):
-        """The QGIS main map to the preview's centre and scale (analysis
-        management): the other way round from _sync_preview_from_main,
+        """The QGIS main map to the preview's centre and scale: the other
+        way round from _sync_preview_from_main,
         which matches the preview canvas's scale to the main map's."""
 
         del args
