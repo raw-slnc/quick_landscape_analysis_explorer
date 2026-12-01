@@ -257,6 +257,16 @@ class _PackageGeoPdfTask(QgsTask):
             packages.PackageError,
         ) as error:
             self.errorMessage = str(error)
+            # The manifest was read first, so a ZIP that then fails to open
+            # was most likely being written by something else meanwhile.
+            if isinstance(error, zipfile.BadZipFile):
+                self.errorMessage += tr(
+                    " The analysis ZIP may have been changed while this "
+                    "ran (by a sync app or another operation). Please try "
+                    "again.",
+                    "（処理中に、同期ソフトや別の操作で解析ZIPが書き換えられた"
+                    "可能性があります。もう一度お試しください。）",
+                )
             for staged in (self.stagedPackage, self.stagedFolderDem):
                 _remove_temporary_file(staged)
             return False
