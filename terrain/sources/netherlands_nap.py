@@ -1042,6 +1042,8 @@ def run(folder, info, context=None):
                 "style": member + "/geomorphology.qml",
                 "visible": False,
                 "credit": GMM_CREDIT,
+                # Published data shown as it is: the Published data group.
+                "role": "reference",
                 # About 160 landforms: a print layout gives its legend a page
                 # of
                 # its own, not the legend next to the map.

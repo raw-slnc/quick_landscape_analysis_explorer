@@ -1,4 +1,4 @@
-const CACHE_NAME = 'maps4qgis-0.1.0-r4';
+const CACHE_NAME = 'maps4qgis-0.1.0-r5';
 const APP_SHELL_ASSETS = [
   './index.html',
   './app-en.html',

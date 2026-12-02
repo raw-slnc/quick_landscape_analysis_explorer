@@ -3398,9 +3398,10 @@ class LandscapeExplorerDialog(QDialog):
         self.areaModeButtonGroup.setExclusive(True)
         self.areaModeButtonGroup.addButton(self.polygonAreaRadio)
         self.areaModeButtonGroup.addButton(self.mapExtentAreaRadio)
-        self.polygonAreaRadio.setChecked(True)
-        area_mode_layout.addWidget(self.polygonAreaRadio)
+        # The preview extent by default.
+        self.mapExtentAreaRadio.setChecked(True)
         area_mode_layout.addWidget(self.mapExtentAreaRadio)
+        area_mode_layout.addWidget(self.polygonAreaRadio)
         area_mode_layout.addStretch(1)
         form.addRow(tr("Area source", "範囲指定"), area_mode_row)
 
@@ -4396,6 +4397,14 @@ class LandscapeExplorerDialog(QDialog):
             "destination": os.path.join(folder, "geopdf.pdf"),
             "open_maps": open_maps,
             "copy_to": copy_to,
+            # The legend PDFs of the layers drawn in it (the members, once
+            # each).
+            "legends": list(dict.fromkeys(
+                layer.customProperty(LEGEND_PDF_PROPERTY)
+                for layer in self._previewSourceLayers
+                if layer is not None
+                and layer.customProperty(LEGEND_PDF_PROPERTY)
+            )),
             "crs_wkt": gdal_wkt(
                 self.previewCanvas.mapSettings().destinationCrs()
             ),
@@ -4447,7 +4456,53 @@ class LandscapeExplorerDialog(QDialog):
                 "It could not be put in the analysis ZIP: {}",
                 "解析ZIPには入れられませんでした：{}",
             ).format(zip_error)
+        text += self._write_geopdf_legends(
+            pending, [pending["copy_to"], pending["destination"]]
+        )
         self._show_status(text)
+
+    def _write_geopdf_legends(self, pending, pdf_paths):
+        """The legend PDFs of the layers drawn in the GeoPDF, from the
+        analysis ZIP, beside each GeoPDF (<GeoPDF name>_<legend name>);
+        the status lines."""
+        import zipfile
+
+        written, errors = [], []
+        targets = list(dict.fromkeys(
+            os.path.abspath(path) for path in pdf_paths if path
+        ))
+        for member in pending.get("legends") or []:
+            try:
+                with zipfile.ZipFile(pending["package"]) as archive:
+                    data = archive.read(member)
+            except (OSError, KeyError, zipfile.BadZipFile) as error:
+                errors.append(str(error))
+                continue
+            for pdf in targets:
+                if not os.path.isdir(os.path.dirname(pdf)):
+                    continue
+                path = "{}_{}".format(
+                    os.path.splitext(pdf)[0], os.path.basename(member)
+                )
+                try:
+                    with open(path, "wb") as handle:
+                        handle.write(data)
+                    written.append(path)
+                except OSError as error:
+                    errors.append(str(error))
+        text = ""
+        if written:
+            text += "\n" + tr(
+                ("The legend PDFs of the data chosen on the preview were "
+                 "written beside the GeoPDF."),
+                "プレビューで選んだデータの凡例PDFを、GeoPDFと同じフォルダに出力しました。",
+            )
+        if errors:
+            text += "\n" + tr(
+                "A legend PDF could not be written: {}",
+                "凡例PDFを出力できませんでした：{}",
+            ).format(errors[0])
+        return text
 
     def _maps4qgis_pdf_finished(self, task, ok):
         pending = self._maps4qgisPending
@@ -4595,12 +4650,13 @@ class LandscapeExplorerDialog(QDialog):
                 ).format(error)
             )
             return
+        legends = self._write_geopdf_legends(pending, [pending["destination"]])
         if QDesktopServices.openUrl(QUrl(url)):
             self._show_status(
                 tr(
-                    ('Maps4QGIS opened. GeoPDF: {}\nChoose the PDF and '
-                     'DEM in the browser.'),
-                    "Maps4QGISを開きました。GeoPDF：{}\nブラウザでPDFとDEMを選んでください。",
+                    ('Maps4QGIS opened. GeoPDF: {}\nFollow the steps in '
+                     'the browser.'),
+                    "Maps4QGISを開きました。GeoPDF：{}\nブラウザの案内に従って進めてください。",
                 ).format(pending["destination"])
                 + (
                     "\n"
@@ -4612,6 +4668,7 @@ class LandscapeExplorerDialog(QDialog):
                     if task.folderDemWarning
                     else ""
                 )
+                + legends
             )
         else:
             self._show_status(
@@ -7814,6 +7871,7 @@ class LandscapeExplorerDialog(QDialog):
             return
         project = QgsProject.instance()
         group = None
+        reference = None
         for item in layers:
             source = packages.vsi_path(package_path, item["member"])
             if item.get("kind") == "vector":
@@ -7842,6 +7900,8 @@ class LandscapeExplorerDialog(QDialog):
                 # A basic layer it is shown instead of (analysis management
                 # ticks only one of the two).
                 layer.setCustomProperty(EXCLUDES_PROPERTY, item["excludes"])
+            if item.get("legend"):
+                layer.setCustomProperty(LEGEND_PDF_PROPERTY, item["legend"])
             if item.get("legend_page"):
                 # A legend too long for the page with the map: a print layout
                 # gives it a page of its own.
@@ -7863,10 +7923,23 @@ class LandscapeExplorerDialog(QDialog):
                     layer.setCustomProperty(BASE_MAP_ONLY_PROPERTY, True)
                 node = data_group.insertLayer(0, layer)
                 node.setItemVisibilityChecked(False)
+            elif item.get("role") == "reference":
+                # Published data shown as it is (not an analysis): a group
+                # of its own above the regional analysis.
+                if reference is None:
+                    reference = analysis_group.insertGroup(
+                        0, tr("Published data", "公開データ")
+                    )
+                    reference.setCustomProperty(
+                        REGIONAL_GROUP_PROPERTY, "reference"
+                    )
+                node = reference.addLayer(layer)
+                node.setItemVisibilityChecked(False)
             else:
                 if group is None:
                     group = analysis_group.insertGroup(
-                        0, tr("Regional analysis", "地域の解析")
+                        1 if reference is not None else 0,
+                        tr("Regional analysis", "地域の解析"),
                     )
                     group.setCustomProperty(REGIONAL_GROUP_PROPERTY, True)
                 node = group.addLayer(layer)
@@ -8025,9 +8098,11 @@ class LandscapeExplorerDialog(QDialog):
         self.watershedCheck.setChecked(outputs.get("watershed", False))
         self.watershedCheck.blockSignals(False)
         self.selectedOnlyCheck.setChecked(state.get("selected_only", True))
-        self.mapExtentAreaRadio.setChecked(
-            state.get("area_mode", "polygon") == "map_extent"
-        )
+        # The preview extent unless a polygon layer was chosen (both set:
+        # unchecking one radio of the group does not check the other).
+        polygon = state.get("area_mode", "map_extent") == "polygon"
+        self.polygonAreaRadio.setChecked(polygon)
+        self.mapExtentAreaRadio.setChecked(not polygon)
 
         project = QgsProject.instance()
         aoi = project.mapLayer(state.get("aoi_layer_id", ""))
@@ -8562,7 +8637,7 @@ DEFAULT_PAPER = "A4"
 # The paper scales offered beside the preview. Other scales come from the
 # main map (at start or with its button) or from a change of paper size,
 # and are shown as they are.
-PREVIEW_SCALES = (500, 1000, 2500, 5000, 10000, 25000, 50000, 100000)
+PREVIEW_SCALES = (500, 1000, 2500, 5000, 10000, 20000, 25000, 50000, 100000)
 EXPORT_DPI_CHOICES = (96, 150, 200, 300, 600)
 # Range for a resolution typed in with "Custom...": QGIS's own (map export
 # dialog and layout export resolution).
@@ -8613,6 +8688,9 @@ PRINT_LAYOUT_NAME = "Quick Landscape Analysis Explorer"
 LAYER_CREDIT_PROPERTY = "qlae/credit"
 # A regional layer whose legend a print layout puts on a page of its own.
 LEGEND_PAGE_PROPERTY = "qlae/legend_page"
+# The member of the analysis ZIP holding a legend PDF of the layer's default
+# style (terrain/legend_pdf.py), written beside a GeoPDF that shows it.
+LEGEND_PDF_PROPERTY = "qlae/legend_pdf"
 
 # Image export: (file dialog filter, extension, QgsMapRendererTask format).
 IMAGE_FORMATS = (
@@ -10755,6 +10833,13 @@ def _regional_text(manifest):
         "prefetch": tr("the regional data", "地域のデータ"),
         "cs_valley": tr("the CS Valley", "CS Valley"),
         "valley_flow": tr("the valley flow", "沢の成立"),
+        "tree_species": tr("the tree species (DLR)", "樹種（DLR）"),
+        "france_forest": tr(
+            "the forest data (IGN, ONF)", "森林のデータ（IGN・ONF）"
+        ),
+        "forest_functions": tr(
+            "the forest function map (Bavaria)", "森林の働きの図（バイエルン）"
+        ),
     }
     for key, error in (regional.get("errors") or {}).items():
         text += "\n" + tr(

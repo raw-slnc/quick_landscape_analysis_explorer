@@ -1255,6 +1255,8 @@ class _RegionalPrefetch:
         self.folder = os.path.join(temporary, *self.folder_member.split("/"))
         self.info = {
             "preview_view": specification.get("preview_view") or {},
+            # The DEM source chosen (a route may fetch only for some).
+            "source_key": specification.get("source_key") or "",
             "folder_member": self.folder_member,
             # The QLAE folder, where large regional data is kept.
             "kept_folder": specification.get("dem_store_dir") or "",
@@ -1337,6 +1339,9 @@ def _run_regional(
                     # The analysis area (area/aoi.wkt under root) is in this
                     # CRS.
                     "area_crs_wkt": specification.get("aoi_crs_wkt") or "",
+                    # The DEM source chosen (a route may add data only for
+                    # some).
+                    "source_key": specification.get("source_key") or "",
                     "prefetched": prefetch.result
                     if prefetch is not None
                     else None,

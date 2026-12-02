@@ -343,14 +343,20 @@ class AnalysisManagementPanel(QWidget):
                 REGIONAL_GROUP_PROPERTY
             ):
                 # The regional group ("Regional analysis"): in the right-hand
-                # column, named there Analysis (the column is named Regional).
-                item = QTreeWidgetItem(
-                    self.regionalTree.invisibleRootItem(),
-                    [tr("Analysis", "解析")],
-                )
+                # column, named there Analysis (the column is named Regional);
+                # the reference data (published data shown as it is) above
+                # it, by its own name.
+                root = self.regionalTree.invisibleRootItem()
+                if node.customProperty(REGIONAL_GROUP_PROPERTY) == (
+                    "reference"
+                ):
+                    item = QTreeWidgetItem([node.name()])
+                    root.insertChild(0, item)
+                else:
+                    item = QTreeWidgetItem(root, [tr("Analysis", "解析")])
                 self._add_children(item, node, checked_ids)
                 if item.childCount() == 0:
-                    self.regionalTree.invisibleRootItem().removeChild(item)
+                    root.removeChild(item)
             elif isinstance(node, QgsLayerTreeGroup):
                 item = QTreeWidgetItem(parent_item, [node.name()])
                 self._add_children(item, node, checked_ids)

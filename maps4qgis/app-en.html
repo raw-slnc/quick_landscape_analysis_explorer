@@ -368,6 +368,19 @@
       backdrop-filter: blur(10px);
     }
     #waypointRenameModal.visible { display: flex; }
+    #mapNoticeModal {
+      position: fixed;
+      inset: 0;
+      z-index: 1250;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(6, 12, 6, 0.58);
+      backdrop-filter: blur(10px);
+    }
+    #mapNoticeModal.visible { display: flex; }
+    #mapNoticeText p { margin: 8px 0 0; line-height: 1.6; }
     .rename-modal-card {
       width: min(360px, 100%);
       transform: translateY(-50%);
@@ -1028,6 +1041,15 @@
         <button class="drawer-btn warn" id="btnWaypointDelete" type="button">Delete</button>
         <button class="drawer-btn warn" id="btnWaypointRenameCancel" type="button">Cancel</button>
         <button class="drawer-btn" id="btnWaypointRenameSave" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+  <div id="mapNoticeModal" aria-hidden="true">
+    <div class="rename-modal-card" role="alertdialog" aria-modal="true" aria-labelledby="mapNoticeTitle">
+      <div class="rename-modal-title" id="mapNoticeTitle">About this map</div>
+      <div class="rename-modal-sub" id="mapNoticeText"></div>
+      <div class="rename-modal-actions">
+        <button class="drawer-btn" id="btnMapNoticeOk" type="button">OK</button>
       </div>
     </div>
   </div>
@@ -2156,7 +2178,7 @@ globalThis.Maps4QGISBackup = (() => {
       await applyTerrain3dPreferenceForCurrentMap();
     }
 
-    async function activateStoredMapById(mapId) {
+    async function activateStoredMapById(mapId, options = {}) {
       const record = storedMaps.find(item => item.id === mapId);
       if (!record) return;
       const imageUrl = URL.createObjectURL(record.imageBlob);
@@ -2176,6 +2198,7 @@ globalThis.Maps4QGISBackup = (() => {
           || detectSourceScaleDenominator(record.sourceFileName, record.title)
       });
       await applyTerrain3dPreferenceForCurrentMap();
+      if (options.notices !== false) showMapNotices(record);
     }
 
     async function initializeStoredMaps() {
@@ -2207,6 +2230,7 @@ globalThis.Maps4QGISBackup = (() => {
               || detectSourceScaleDenominator(activeMap.sourceFileName, activeMap.title)
           });
           await applyTerrain3dPreferenceForCurrentMap();
+          showMapNotices(activeMap);
         }
       } catch (err) {
         console.error('Storage initialization failed', err);
@@ -7522,14 +7546,47 @@ globalThis.Maps4QGISBackup = (() => {
     }
 
     // 取込完了の表示に添える、測地系の変換の結果
-    // 取込完了の表示に添える、メルカトルの地図への一言（3D の縮尺は getMetersPerCrsUnit で中心の緯度に合わせる）
-    function describeMercator(record) {
-      if (!getMercatorInfo({ epsg: record.crsEpsg, crsWkt: record.crsWkt || '' })) return '';
-      return " This map is in Mercator. The 3D view is scaled to ground lengths at the map's centre latitude (wide maps are slightly off at their edges). For a map to read distances on site, the region's own CRS (such as UTM) is recommended.";
+    function describeDatumConversion(record) {
+      // 変換して配置したことだけ。変換できない・メルカトル・精度の低いDEMは、地図を開くたびに注意の窓で出す（mapNotices）
+      return record.datumStatus === 'shift' ? describeDatumOnly(record) : '';
     }
 
-    function describeDatumConversion(record) {
-      return describeDatumOnly(record) + describeMercator(record);
+    // 地図を開くたびに出す注意（OKで閉じる）。現地で知らずに使うと困るもの
+    function mapNotices(record) {
+      const notices = [];
+      if (!record) return notices;
+      if (record.datumStatus === 'unknown' || record.datumStatus === 'unavailable') {
+        const name = record.datumName ? `（${record.datumName}）` : '';
+        notices.push(`Datum ${name} of this map could not be transformed to WGS 84, so GPS may be off by tens or hundreds of meters. The GeoPDF's CRS may not suit this region. Remaking the GeoPDF in QLAE after setting the region's own CRS is recommended.`);
+      }
+      if (getMercatorInfo({ epsg: record.crsEpsg, crsWkt: record.crsWkt || '' })) {
+        notices.push(`This map is in Mercator. The 3D view is scaled to ground lengths at the map's centre latitude (wide maps are slightly off at their edges). For a map to read distances on site, remaking the GeoPDF in QLAE after setting the region's own CRS (such as UTM) is recommended.`);
+      }
+      if (record.demAutoSource && record.demAutoSource.lowAccuracy) {
+        notices.push(`This map's DEM has low accuracy and is for reference only (fetched automatically: ${record.demAutoSource.summary}). Use heights and the 3D view for reference only.`);
+      }
+      return notices;
+    }
+
+    function showMapNotices(record) {
+      const notices = mapNotices(record);
+      if (!notices.length) return;
+      const text = document.getElementById('mapNoticeText');
+      text.replaceChildren(...notices.map(notice => {
+        const paragraph = document.createElement('p');
+        paragraph.textContent = notice;
+        return paragraph;
+      }));
+      const modal = document.getElementById('mapNoticeModal');
+      modal.classList.add('visible');
+      modal.setAttribute('aria-hidden', 'false');
+      document.getElementById('btnMapNoticeOk').focus();
+    }
+
+    function closeMapNotices() {
+      const modal = document.getElementById('mapNoticeModal');
+      modal.classList.remove('visible');
+      modal.setAttribute('aria-hidden', 'true');
     }
 
     function describeDatumOnly(record) {
@@ -7619,11 +7676,11 @@ globalThis.Maps4QGISBackup = (() => {
           const source = record.demAutoSource;
           if (source.provider === 'terrarium') {
             const notes = source.notes.length ? ` (${source.notes.join(', ')})` : '';
-            const accuracy = source.lowAccuracy ? ' Low-accuracy DEM for reference only.' : '';
+            const accuracy = '';
             showImportProgress(`${profile.completionMessage} DEM fetched automatically: ${source.summary}${notes}. Source: ${source.attribution.replace('（', ' (').replace('）', ')')}.${accuracy}${describeDatumConversion(record)}`);
           } else {
             const notes = source.notes.length ? `（${source.notes.join('、')}）` : '';
-            const accuracy = source.lowAccuracy ? ' This DEM has low accuracy and is for reference only.' : '';
+            const accuracy = '';
             showImportProgress(`${profile.completionMessage} Fetched a DEM automatically: ${source.summary}${notes} Source: ${source.attribution}${accuracy}${describeDatumConversion(record)}`);
           }
         } else {
@@ -7631,10 +7688,12 @@ globalThis.Maps4QGISBackup = (() => {
             ? `${profile.completionMessage} DEM saved.`
             : profile.completionMessage) + describeDatumConversion(record));
         }
-        await activateStoredMapById(record.id);
+        await activateStoredMapById(record.id, { notices: false });
         setSelectedGeoPdfFile(null);
         await waitForImportMessage();
         endImportFlow({ keepProgress: true });
+        // 取込の画面を閉じてから、注意を別の窓で出す
+        showMapNotices(record);
         if (maps4qgisSession && maps4qgisStep !== 'done') {
           maps4qgisStep = backupGuideSkipped() ? 'done' : 'backup-choice';
           updateMaps4QGISGuide();
@@ -7938,8 +7997,10 @@ globalThis.Maps4QGISBackup = (() => {
           updateMaps4QGISGuide();
         }
       };
+      document.getElementById('btnMapNoticeOk').addEventListener('click', closeMapNotices);
       document.addEventListener('keydown', event => {
         if (event.key !== 'Escape' || !importDrawer.classList.contains('visible')) return;
+        if (document.getElementById('mapNoticeModal').classList.contains('visible')) return;
         if (licenseModal.classList.contains('visible')
             || waypointRenameModal.classList.contains('visible')
             || importFlowModal.classList.contains('visible')) return;

@@ -19,6 +19,35 @@ _KM_TILES = {
     "origin": (0.0, 7000000.0),
 }
 
+OPTION = {
+    "key": "germany_regional",
+    "label": ("CS Valley, valley flow", "CS Valley・沢の成立"),
+    "tooltip": (
+        "Adds the CS Valley (prototype) at two gates (High, Low): "
+        "the CS Map with only what it colours as valleys kept (streams, "
+        "springs, hollows), the rest faint; and the valley flow "
+        "(prototype): how much water gathers along the valleys (MFD), in "
+        "light blue, to see which hollows have become streams. "
+        "Made from the DEM. Also the tree species and the canopy cover "
+        "loss (DLR Tree Species Germany 2022), and the state's orthophoto "
+        "for the base map (Rhineland-Palatinate DOP20, Bavaria DOP40). "
+        "They are off at first. With the DGM1 1 m of "
+        "Rhineland-Palatinate and Bavaria only.",
+        "CS Valley（試作）をゲート高・低の2種類で足します：CS立体図のうち"
+        "沢・湧水・窪地など凹んで見える所だけを残し、ほかは薄くしたものです。"
+        "あわせて沢の成立（試作）：谷に集まる水の量（MFD）を水色で示し、"
+        "凹みが沢として成り立っているかを見ます。DEMから作ります。"
+        "あわせて樹種と樹冠の消失（DLR Tree Species Germany 2022）、"
+        "ベースマップ用の州のオルソフォト（ラインラント＝プファルツ州 DOP20・"
+        "バイエルン州 DOP40）も足します。最初はオフです。"
+        "ラインラント＝プファルツ州とバイエルン州の DGM1 1 m のときだけ使えます。",
+    ),
+    "route": "germany_regional",
+    # The DEM sources it is made for; with another source the check is
+    # greyed.
+    "sources": ("rlp_dgm1", "by_dgm1"),
+}
+
 GROUPS = [
     {
         "label": (

@@ -3,7 +3,7 @@ name=Quick Landscape Analysis Explorer
 qgisMinimumVersion=3.44
 qgisMaximumVersion=4.99
 description=Makes terrain maps of an area from local or downloaded DEMs, saves each analysis as a portable ZIP, and exports the preview as a GeoPDF, image or print layout, and the analysis files as layers.
-version=0.3.2
+version=0.4.0
 author=Hideharu Masai
 email=hideharumasai@void.mints.ne.jp
 repository=https://github.com/raw-slnc/quick_landscape_analysis_explorer
@@ -11,6 +11,7 @@ tracker=https://github.com/raw-slnc/quick_landscape_analysis_explorer/issues
 homepage=https://github.com/raw-slnc/quick_landscape_analysis_explorer
 about=Quick Landscape Analysis Explorer makes hillshade, slope, CS Map, contour and catchment layers for a polygon area or the preview extent. The DEM comes from a local file or is downloaded from GSI elevation tiles (Japan), VIRTUAL SHIZUOKA (Shizuoka), Nagano Prefecture open data, Gifu Prefecture elevation grids, AHN4 (Netherlands), IGN LiDAR HD (France), Rhineland-Palatinate and Bavaria DGM1 (Germany), LINZ (New Zealand) or AWS Terrain Tiles (global). Each analysis is saved as one portable ZIP beside the QGIS project. What the A-series preview shows can be exported as a GeoPDF with separate layers, an image or a print layout, and the analysis files as styled layers, from which a print layout can also be made later. Catchments use GRASS r.watershed where available, otherwise the plugin's own computation. English user interface with a Japanese language switch.
 changelog=
+    0.4.0 - [IMPORTANT] Added Regional analysis for Germany and France: CS Valley and valley flow, the forest data of each country (tree species and canopy cover loss from DLR, the Bavarian forest function map, BD Forêt v2 and ONF public forests) and the orthophoto for the base map. Published data comes with a legend PDF, written beside the GeoPDF. The preview extent is now the default analysis area. Added 1:20,000 to the paper scales. Small UI adjustments.
     0.3.2 - [IMPORTANT] Added Gifu Prefecture elevation grids as a DEM source. Improved Nagano DEM downloads. The preview always shows the coverage of the regional sources. Added a paper scale chooser and the area in view. Improved the interpolation of the DEM for 3D viewing.
     0.3.1 - Added Regional analysis for Japan: CS Valley and valley flow, with VIRTUAL SHIZUOKA, GSI DEM1A 1 m and the Nagano 0.5 m DEMs. Added a Manual button. The analysis checks are remembered, and contours come out hidden. A CRS for field maps is suggested when the preview is in Mercator. Maps4QGIS: correct 3D for Mercator maps. [IMPORTANT] Backups now handle large DEMs and offer a save-location chooser in supported browsers.
     0.3.0 - [IMPORTANT] Added Maps4QGIS, a bundled desktop map for viewing GeoPDFs with DEM-based 3D terrain. From a managed analysis, QLAE can create a GeoPDF on demand, save it in the analysis ZIP and exports folder, and guide you through loading it with the DEM. Maps4QGIS can also be opened independently from the QGIS Plugins menu.
