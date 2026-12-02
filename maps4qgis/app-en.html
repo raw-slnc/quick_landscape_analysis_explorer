@@ -1157,6 +1157,7 @@
               <li>The GeoPDF and DEM CRS must match. The DEM must include georeferencing metadata and an EPSG code.</li>
               <li>The DEM must be a single-band GeoTIFF representing bare-earth elevation in meters. DSM, CHM, canopy-height data, hillshade images, and contour-line images are not treated as DEM.</li>
               <li>Compressed GeoTIFF, BigTIFF, and multi-band DEM are not supported at this stage. Export an uncompressed single-band GeoTIFF from QGIS.</li>
+              <li>A QLAE analysis ZIP can be chosen as it is: with Start import, its GeoPDF and its DEM (dem_for_geopdf.tif) are loaded together; with Choose a DEM, its DEM is loaded.</li>
               <li>If NoData or missing cells are present inside the PDF extent, the 3D terrain may be incomplete or visually unnatural.</li>
               <li>Alternatively, a DEM can be fetched automatically from GSI elevation tiles (online only). Each point uses DEM1A (1 m), DEM5A (5 m) or DEM10B (10 m), whichever is the finest available. Areas with no data in any of them are treated as sea (0 m) when they adjoin low ground; enclosed inland gaps are interpolated. Supported for maps in Japan: in the map's CRS for GeoPDFs in Japan Plane Rectangular CS or JGD2011 lat/lng, and in JGD2011 lat/lng for maps in other CRSs (such as Web Mercator). Only if GSI tiles cannot be fetched, alternatives are offered depending on the reason: retry, coarser GSI 10 m, AWS Terrarium (low accuracy, reference only), a GeoTIFF file, or 2D-only import. For maps outside Japan, the choices are AWS Terrarium, a GeoTIFF file, or 2D-only import; the AWS DEM is made in WGS 84 lat/lng. A GeoTIFF DEM in WGS 84 lat/lng can be used with a map in any coordinate system.</li>
             </ul>
@@ -1225,8 +1226,8 @@
     </div>
   </div>
 
-  <input id="fileGeoPdf" type="file" accept="application/pdf" class="drawer-hidden">
-  <input id="fileDem" type="file" accept=".tif,.tiff" class="drawer-hidden">
+  <input id="fileGeoPdf" type="file" accept="application/pdf,.pdf,.zip,application/zip" class="drawer-hidden">
+  <input id="fileDem" type="file" accept=".tif,.tiff,.zip,application/zip" class="drawer-hidden">
   <input id="fileBackupRestore" type="file" accept=".m4qbackup,application/json,.json" class="drawer-hidden">
 
   <script src="leaflet.min.js"></script>
@@ -3323,6 +3324,134 @@ globalThis.Maps4QGISBackup = (() => {
       }
       setImportFlowBusy(true);
       await importSelectedGeoPdf();
+    }
+
+    // ZIPの目録（末尾）と取り出すファイルの部分だけを読む。
+
+    async function readZipEntries(file) {
+      const tailSize = Math.min(file.size, 65557 + 20);
+      const tailStart = file.size - tailSize;
+      const tail = new DataView(await file.slice(tailStart).arrayBuffer());
+      let eocd = -1;
+      for (let i = tail.byteLength - 22; i >= 0; i--) {
+        if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) throw new Error('Could not read the file as a ZIP.');
+      let count = tail.getUint16(eocd + 10, true);
+      let cdSize = tail.getUint32(eocd + 12, true);
+      let cdOffset = tail.getUint32(eocd + 16, true);
+      if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+        const locator = eocd - 20;
+        if (locator < 0 || tail.getUint32(locator, true) !== 0x07064b50) throw new Error('Could not read the file as a ZIP.');
+        const zip64Offset = Number(tail.getBigUint64(locator + 8, true));
+        const zip64 = new DataView(await file.slice(zip64Offset, zip64Offset + 56).arrayBuffer());
+        if (zip64.getUint32(0, true) !== 0x06064b50) throw new Error('Could not read the file as a ZIP.');
+        count = Number(zip64.getBigUint64(32, true));
+        cdSize = Number(zip64.getBigUint64(40, true));
+        cdOffset = Number(zip64.getBigUint64(48, true));
+      }
+      const cd = new DataView(await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer());
+      const decoder = new TextDecoder();
+      const entries = [];
+      let p = 0;
+      for (let n = 0; n < count; n++) {
+        if (p + 46 > cd.byteLength || cd.getUint32(p, true) !== 0x02014b50) throw new Error('Could not read the file as a ZIP.');
+        const flags = cd.getUint16(p + 8, true);
+        const method = cd.getUint16(p + 10, true);
+        let compressedSize = cd.getUint32(p + 20, true);
+        let size = cd.getUint32(p + 24, true);
+        const nameLength = cd.getUint16(p + 28, true);
+        const extraLength = cd.getUint16(p + 30, true);
+        const commentLength = cd.getUint16(p + 32, true);
+        let localOffset = cd.getUint32(p + 42, true);
+        const name = decoder.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nameLength));
+        let e = p + 46 + nameLength;
+        const extraEnd = e + extraLength;
+        while (e + 4 <= extraEnd) {
+          const id = cd.getUint16(e, true);
+          const length = cd.getUint16(e + 2, true);
+          if (id === 0x0001) {
+            let q = e + 4;
+            if (size === 0xffffffff) { size = Number(cd.getBigUint64(q, true)); q += 8; }
+            if (compressedSize === 0xffffffff) { compressedSize = Number(cd.getBigUint64(q, true)); q += 8; }
+            if (localOffset === 0xffffffff) { localOffset = Number(cd.getBigUint64(q, true)); q += 8; }
+          }
+          e += 4 + length;
+        }
+        entries.push({ name, method, compressedSize, size, localOffset, encrypted: Boolean(flags & 1) });
+        p = extraEnd + commentLength;
+      }
+      return entries;
+    }
+
+    async function extractZipEntry(file, entry) {
+      if (entry.encrypted) throw new Error('Password-protected files cannot be opened.');
+      const head = new DataView(await file.slice(entry.localOffset, entry.localOffset + 30).arrayBuffer());
+      if (head.getUint32(0, true) !== 0x04034b50) throw new Error('Could not read the file as a ZIP.');
+      const start = entry.localOffset + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+      const data = file.slice(start, start + entry.compressedSize);
+      // 無圧縮（解析ZIPのGeoPDF・dem_for_geopdf.tif）はそのまま切り出す
+      if (entry.method === 0) return data;
+      if (entry.method === 8) {
+        if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot expand compressed files.');
+        return await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+      }
+      throw new Error('This compression method is not supported.');
+    }
+
+    function isZipFile(file) {
+      return Boolean(file) && (/\.zip$/i.test(file.name) || file.type === 'application/zip'
+        || file.type === 'application/x-zip-compressed');
+    }
+
+    // QLAEの解析ZIP：目録（analysis.json）に書かれたGeoPDFとGeoPDF用DEMを取り出す。
+    // 「インポート開始」で選んだらGeoPDFとDEMを一度に、「DEMを指定する」で選んだらDEMだけ。
+    async function readAnalysisZip(file) {
+      const entries = await readZipEntries(file);
+      const byName = new Map(entries.map(entry => [entry.name, entry]));
+      const manifestEntry = byName.get('analysis.json');
+      if (!manifestEntry) throw new Error('This is not a QLAE analysis ZIP.');
+      let manifest;
+      try {
+        manifest = JSON.parse(await (await extractZipEntry(file, manifestEntry)).text());
+      } catch (_) {
+        throw new Error('This is not a QLAE analysis ZIP.');
+      }
+      const outputs = (manifest && manifest.outputs) || {};
+      return {
+        name: manifest.analysis_name || file.name.replace(/\.zip$/i, ''),
+        pdfEntry: outputs.geopdf ? byName.get(outputs.geopdf) || null : null,
+        demEntry: outputs.dem_geopdf ? byName.get(outputs.dem_geopdf) || null : null
+      };
+    }
+
+    async function zipEntryFile(file, entry, type) {
+      const blob = await extractZipEntry(file, entry);
+      return new File([blob], entry.name.split('/').pop(), { type });
+    }
+
+    async function importAnalysisZip(file, kind) {
+      try {
+        const analysis = await readAnalysisZip(file);
+        if (kind === 'pdf') {
+          if (!analysis.pdfEntry) throw new Error('This analysis ZIP has no GeoPDF. Exporting a GeoPDF in QLAE puts one in the ZIP.');
+          const pdf = await zipEntryFile(file, analysis.pdfEntry, 'application/pdf');
+          const dem = analysis.demEntry ? await zipEntryFile(file, analysis.demEntry, 'image/tiff') : null;
+          handleSelectedGeoPdfFile(pdf, analysis.name);
+          if (dem && selectedGeoPdfFile) handleSelectedDemFile(dem);
+        } else {
+          if (!analysis.demEntry) throw new Error('This analysis ZIP has no DEM for the GeoPDF (dem_for_geopdf.tif).');
+          handleSelectedDemFile(await zipEntryFile(file, analysis.demEntry, 'image/tiff'));
+        }
+      } catch (error) {
+        const message = `${file.name}: ${error.message}`;
+        if (kind === 'pdf' && !selectedGeoPdfFile) {
+          handleSelectedGeoPdfFile(null);
+          showGPSNotice(message);
+        } else {
+          showImportProgress(message);
+        }
+      }
     }
 
     function selectDemFile() {
@@ -7884,10 +8013,14 @@ globalThis.Maps4QGISBackup = (() => {
         if (event.target === importFlowModal) cancelImportFlow();
       });
       importFileInput.addEventListener('change', event => {
-        handleSelectedGeoPdfFile(event.target.files && event.target.files[0] ? event.target.files[0] : null);
+        const file = event.target.files && event.target.files[0] ? event.target.files[0] : null;
+        if (isZipFile(file)) importAnalysisZip(file, 'pdf');
+        else handleSelectedGeoPdfFile(file);
       });
       demFileInput.addEventListener('change', event => {
-        handleSelectedDemFile(event.target.files && event.target.files[0] ? event.target.files[0] : null);
+        const file = event.target.files && event.target.files[0] ? event.target.files[0] : null;
+        if (isZipFile(file)) importAnalysisZip(file, 'dem');
+        else handleSelectedDemFile(file);
       });
       importFileInput.addEventListener('cancel', () => {
         if (importModeEnabled) endImportFlow();

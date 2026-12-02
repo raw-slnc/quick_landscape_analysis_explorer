@@ -132,12 +132,12 @@
         <p>QLAE は地形の下見（踏査の前に、ある範囲の地形を DEM から素早く読むこと）のためのプラグインです。傾斜の区分・流域の大きさ・等高線の間隔は、森林の地形を読む目的で固定しています。別の範囲の図どうしを同じ条件で比べ、現地でも同じ見方で確かめられるようにするためです。</p>
         <div class="points">
           <div class="point"><b>A判の紙面で作る</b>プレビューは A 判の紙面です。解析も書き出しも、この紙面の枠に合わせます。</div>
-          <div class="point"><b>1つの解析を1つの ZIP に</b>解析はプロジェクトの隣に ZIP で保存します。後から読み込み直し、別の形で書き出せます。</div>
+          <div class="point"><b>1つの解析を1つの ZIP に</b>解析は、QGIS プロジェクトファイルのあるフォルダーに ZIP で保存します。後から読み込み直し、別の形で書き出せます。</div>
           <div class="point"><b>用途に合わせて書き出す</b>現地用の GeoPDF、資料用の画像、QGIS に残すレイヤー、一時的な記録の印刷レイアウト。</div>
         </div>
         <h3>基本の流れ</h3>
         <ol>
-          <li>QGIS プロジェクトを保存します（解析はプロジェクトのフォルダの <code>quick_landscape_analysis/</code> に保存します）。</li>
+          <li>QGIS プロジェクトを保存します（解析はプロジェクトファイルのあるフォルダーに保存します）。</li>
           <li>プラグインの窓を開き、左のプレビューを解析したい場所へ動かします。</li>
           <li>「1. 範囲」でポリゴンレイヤーか「画面の範囲を使用」を選びます。</li>
           <li>「2. DEM」で取得元を選びます。</li>
@@ -165,9 +165,9 @@
         <h2>3. 4つのエクスポートと解像度</h2>
         <p>解析管理の「エクスポート」から書き出します。GeoPDF・画像・印刷レイアウトはプレビューに見えているとおりに描き、レイヤーは見え方によらず解析のすべてのレイヤーを書き出します。</p>
         <table>
-          <tr><th>GeoPDF</th><td>現地調査用。GeoPDF を読む現地地図アプリで開きます。裏で作り、レイヤーは GeoPDF のレイヤーとして残ります。保存先は選べます。</td></tr>
+          <tr><th>GeoPDF</th><td>現地調査用。GeoPDF を読む現地地図アプリで開きます。裏で作り、レイヤーは GeoPDF のレイヤーとして残ります。保存先は選べます。同じ GeoPDF を、その専用DEM（GeoPDF と同じ座標系で紙面全体を覆う DEM）とともに解析 ZIP にも入れます（解析 ZIP に入るのは最後に書き出した1つです）。</td></tr>
           <tr><th>画像</th><td>QGIS の外の資料用。PNG・JPEG・TIFF をワールドファイル付きで、用紙の大きさで書き出します。ボタンが今の形式を示し、右のボタンで形式を切り替えます。</td></tr>
-          <tr><th>レイヤー</th><td>QGIS に残す調査情報。解析のレイヤーをスタイル（.qml）付きで <code>&lt;プロジェクト&gt;/quick_landscape_analysis/exports/&lt;解析名&gt;/</code> に書き出し、普通のレイヤーとしてグループに置きます。印刷レイアウトの記録（<code>qlae_layout.json</code>）も書くので、レイヤーパネルでそのグループを右クリックし「印刷レイアウトを作成」で、プラグインの窓なしにレイアウトを作れます。GeoPDF 用の DEM（<code>dem_for_geopdf.tif</code>）と、Maps4QGIS で作った GeoPDF も同じフォルダに書き出します（レイヤーには置きません）。</td></tr>
+          <tr><th>レイヤー</th><td>QGIS に残す調査情報。解析のレイヤーをスタイル（.qml）付きで、プロジェクトファイルのあるフォルダーに解析ごとのフォルダーを作って書き出し、普通のレイヤーとしてグループに置きます。印刷レイアウトの記録（<code>qlae_layout.json</code>）も書くので、レイヤーパネルでそのグループを右クリックし「印刷レイアウトを作成」で、プラグインの窓なしにレイアウトを作れます。専用DEM（dem_for_geopdf.tif）と、Maps4QGIS で作った GeoPDF も同じフォルダに書き出します（レイヤーには置きません）。</td></tr>
           <tr><th>印刷レイアウト</th><td>一時的な記録。「Quick Landscape Analysis Explorer」という名前のレイアウトを1つ作り、作るたびに置き換えます。</td></tr>
         </table>
         <h3>解像度</h3>
@@ -221,10 +221,10 @@
         <h2>6. DEM の再利用</h2>
         <ul>
           <li>一度取得した DEM のタイルは残し、同じ場所の解析では足りない分だけを取得します。対象：VIRTUAL SHIZUOKA、長野県の2種、岐阜県のグリッド、ラインラント＝プファルツとバイエルン DGM1、国土地理院の標高タイル、AWS Terrain Tiles、AHN4 と IGN LiDAR HD（決まった格子で区切って保存）。LINZ は残しません。</li>
-          <li>保存先は初期では、QGIS を起動している間だけのフォルダ（<code>&lt;プロジェクト&gt;/quick_landscape_analysis/dem_session/</code>）です。QGIS を起動し直した後の解析で片付けます。</li>
+          <li>保存先は初期では、プロジェクトファイルのあるフォルダーにできる、QGIS を起動している間だけのフォルダーです。QGIS を起動し直した後の解析で片付けます。</li>
           <li>「地域」の右の歯車（詳細設定）で自分のフォルダ（QLAE フォルダ）を選ぶと、消すまでそこに残ります。</li>
           <li>測量年を持つ取得元（VIRTUAL SHIZUOKA、ラインラント＝プファルツ）は、毎回測量年を確かめて新しい測量があれば取得します。</li>
-          <li>DEM の取得元に「QLAE フォルダ」（ローカルの下）を選ぶと、保存したタイルだけでネットワークを使わずに解析します。下の一覧でどの取得元のタイルを使うかを選び、プレビューに範囲を網目で示します。プレビューは動きません。詳細設定で、選んだときに保存済みの範囲全体へプレビューを合わせるようにもできます（離れた場所のタイルは小さな点になります）。タイルのない部分は空白のままです（GeoPDF 用の DEM だけはネットワークで補います）。</li>
+          <li>DEM の取得元に「QLAE フォルダ」（ローカルの下）を選ぶと、保存したタイルだけでネットワークを使わずに解析します。下の一覧でどの取得元のタイルを使うかを選び、プレビューに範囲を網目で示します。プレビューは動きません。詳細設定で、選んだときに保存済みの範囲全体へプレビューを合わせるようにもできます（離れた場所のタイルは小さな点になります）。タイルのない部分は空白のままです（専用DEM だけはネットワークで補います）。</li>
           <li>解析の後、「状態」に使い回したタイルと取得したタイルの数が出ます。</li>
         </ul>
       </section>
@@ -247,11 +247,11 @@
 
       <section id="ja-crs">
         <h2>8. Maps4QGIS で開くときの座標系</h2>
-        <p>GeoPDF と GeoPDF 用の DEM は、プレビューの座標系で作ります。プレビューの座標系は QGIS のメイン地図から取ります（「QGIS メイン地図から中心・座標系・縮尺を取得」）。Maps4QGIS で開く前に、QGIS のプロジェクト（メイン地図）を次の座標系にして、プレビューに取り直してください。</p>
+        <p>GeoPDF とその専用DEM は、プレビューの座標系で作ります。プレビューの座標系は QGIS のメイン地図から取ります（「QGIS メイン地図から中心・座標系・縮尺を取得」）。Maps4QGIS で開く前に、QGIS のプロジェクト（メイン地図）を次の座標系にして、プレビューに取り直してください。</p>
         <table>
           <tr><th>日本</th><td>その場所の <b>JGD2011 平面直角座標系</b>（EPSG:6669〜6687）を勧めます。Maps4QGIS の「DEM を自動取得」（国土地理院の標高タイル）は、日本の中の地図ならどの座標系でも使えます（平面直角座標系・JGD2011 緯度経度以外の地図では、DEM を JGD2011 緯度経度で作ります）。</td></tr>
           <tr><th>日本以外</th><td>その地域の投影座標系（UTM のゾーンや、国の平面座標系）を勧めます。Maps4QGIS は投影座標系で生じる経線収差（回転）を補正します。広い範囲・高緯度の地図による歪みは補正しません。</td></tr>
-          <tr><th>共通</th><td>EPSG コードのある座標系を使ってください。DEM には位置情報と EPSG コードが必要で、GeoPDF と DEM の座標系は一致している必要があります（緯度経度の DEM は例外）。QLAE が作る <code>dem_for_geopdf.tif</code> は、この条件に合わせてあります。</td></tr>
+          <tr><th>共通</th><td>EPSG コードのある座標系を使ってください。DEM には位置情報と EPSG コードが必要で、GeoPDF と DEM の座標系は一致している必要があります（緯度経度の DEM は例外）。QLAE が作る専用DEM（dem_for_geopdf.tif）は、この条件に合わせてあります。</td></tr>
         </table>
         <div class="note">Web メルカトル（EPSG:3857）などのメルカトルは、地図の上の距離が地上より長くなります（日本で約 1.2 倍、北緯 52° で約 1.6 倍）。現地で距離を読む地図には向きません。プレビューがメルカトルのまま GeoPDF や Maps4QGIS を作ろうとすると、QLAE がその場所に合う座標系（日本では平面直角座標系、日本の外では UTM のゾーン）を示して確認します。メルカトルの GeoPDF でも、Maps4QGIS は 3D 表示の大きさを地図の中心の緯度で地上の長さに直します（広い地図の端では少しずれます）。</div>
       </section>
@@ -261,7 +261,7 @@
         <p>Maps4QGIS は、QLAE に同梱した Avid Maps Extra の QGIS 版です。QLAE がこの PC の中で動かす小さなサーバーから、ブラウザで開きます。地図の変換と保存はブラウザの中で行います。</p>
         <h3>開き方</h3>
         <ul>
-          <li><b>解析管理から（案内付き）</b>：右下の「Maps4QGIS」を押すと、今のプレビューから選んだ用紙・解像度で GeoPDF を作り、解析 ZIP と <code>&lt;プロジェクト&gt;/quick_landscape_analysis/exports/&lt;解析名&gt;/geopdf.pdf</code> に置いてから、読み込みの案内付きで開きます。</li>
+          <li><b>解析管理から（案内付き）</b>：右下の「Maps4QGIS」を押すと、今のプレビューから選んだ用紙・解像度で GeoPDF を作り、解析 ZIP と、レイヤーの書き出し先と同じ解析ごとのフォルダーに置いてから、読み込みの案内付きで開きます。</li>
           <li><b>案内なしで開く</b>：GeoPDF を作らず、案内も出さずに同じ地図を開きます。</li>
           <li><b>スマホ用 PWA</b>：Avid Maps の紹介ページを開きます（下の「Avid Maps について」）。</li>
           <li>解析を管理していないときは、右下の「Maps4QGIS」で直接開きます。QGIS の「プラグイン」メニューの「Maps4QGIS（QLAE から起動）」でも、QLAE の窓を開かずに開けます。</li>
@@ -270,10 +270,12 @@
         <ol>
           <li><code>▤</code>（地図管理）を押し、「インポート開始」を押します。</li>
           <li>解析 ZIP の一覧から <code>geopdf.pdf</code> を選びます。</li>
-          <li>「DEM を指定する」を押し、<code>dem_for_geopdf.tif</code> を選びます。</li>
+          <li>「DEM を指定する」を押し、専用DEM（dem_for_geopdf.tif）を選びます。</li>
           <li>変換品質を選び、「変換する」を押します。</li>
         </ol>
         <p class="muted">選ぶ画面を開くたびに、選ぶファイルが点滅します。関係のない PDF や DEM は「別のファイルを開く」から選べます。DEM がない解析では、2D で取り込むか別の DEM を選べます。</p>
+        <h3>GeoPDF の読み込み（案内なし）</h3>
+        <p>インポートでは解析 ZIP を選ぶことが出来ます。解析 ZIP を選ぶと、GeoPDF と専用DEM（dem_for_geopdf.tif）を読み込みます。個別に書き出したGeoPDFを選択した場合DEMは対応する解析zipを選ぶことで専用DEMを読み込むことが出来ます。</p>
         <h3>地図画面のボタン</h3>
         <table>
           <tr><th><code>▤</code> 地図管理</th><td>GeoPDF の読み込み、保存した地図の一覧、バックアップ。</td></tr>
@@ -293,6 +295,7 @@
           <li>Avid Maps は、GeoPDF を取り込んで現地でオフラインで使う地図アプリ（ブラウザで動く PWA）です。タイル地図に頼らず、現場ごとの地図を対象にします。</li>
           <li>現在提供しているのは <b>Avid Maps Extra</b> だけです。以前の版の提供は終わっています。</li>
           <li>Maps4QGIS は、Avid Maps Extra の QGIS 版です。</li>
+          <li>Avid Maps Extra は、解析 ZIP の読み込みに対応していません。GeoPDF と専用DEM を別々に選んでください。</li>
           <li>紹介ページ：<a href="https://avid.mokuren.ne.jp/avidmaps/system_overview.php">https://avid.mokuren.ne.jp/avidmaps/system_overview.php</a></li>
         </ul>
       </section>
@@ -369,12 +372,12 @@
         <p>QLAE is for terrain reconnaissance: reading the landform of an area quickly from a DEM before going to the site. The slope classes, catchment size and contour intervals are fixed for reading forest terrain, so that maps of different areas can be compared, and checked in the field, on the same terms.</p>
         <div class="points">
           <div class="point"><b>Made on an A-series sheet</b>The preview is an A-series sheet. The analysis and the exports follow its frame.</div>
-          <div class="point"><b>One analysis, one ZIP</b>Each analysis is saved as a ZIP beside the project, to be loaded again and exported in another form later.</div>
+          <div class="point"><b>One analysis, one ZIP</b>Each analysis is saved as a ZIP in the folder of the QGIS project file, to be loaded again and exported in another form later.</div>
           <div class="point"><b>Exported for the task</b>A GeoPDF for the field, an image for documents, layers kept in QGIS, a print layout as a temporary record.</div>
         </div>
         <h3>Basic steps</h3>
         <ol>
-          <li>Save the QGIS project (analyses are saved in <code>quick_landscape_analysis/</code> in the project's folder).</li>
+          <li>Save the QGIS project (analyses are saved in the folder of the project file).</li>
           <li>Open the plugin's window and move the preview on the left to the place to analyse.</li>
           <li>In "1. Area", choose a polygon layer or "Use preview map extent".</li>
           <li>In "2. DEM", choose a source.</li>
@@ -402,9 +405,9 @@
         <h2>3. The four exports and resolution</h2>
         <p>Exports are in analysis management. The GeoPDF, the image and the print layout draw exactly what the preview shows; the layers export writes all the layers of the analysis, whatever the preview shows.</p>
         <table>
-          <tr><th>GeoPDF</th><td>For field surveys, opened in a field map app that reads GeoPDF. Made in the background; each layer is kept as a GeoPDF layer. You choose where to save it.</td></tr>
+          <tr><th>GeoPDF</th><td>For field surveys, opened in a field map app that reads GeoPDF. Made in the background; each layer is kept as a GeoPDF layer. You choose where to save it. The same GeoPDF is also put in the analysis ZIP with its dedicated DEM (a DEM in the GeoPDF's CRS covering the whole sheet; the ZIP holds the last one exported).</td></tr>
           <tr><th>Image</th><td>For documents outside QGIS: PNG, JPEG or TIFF with a world file, at the paper size. The button names its format; the button at its right switches the format.</td></tr>
-          <tr><th>Layers</th><td>Survey information kept in QGIS. The analysis layers are written with their styles (.qml) to <code>&lt;project&gt;/quick_landscape_analysis/exports/&lt;analysis name&gt;/</code> and added as ordinary layers in a group. A record of the print layout (<code>qlae_layout.json</code>) is written too: right-click the group in the layer panel and choose "Make print layout" to make the layout without the plugin's window. The DEM for the GeoPDF (<code>dem_for_geopdf.tif</code>) and a GeoPDF made by Maps4QGIS are written to the same folder (not added as layers).</td></tr>
+          <tr><th>Layers</th><td>Survey information kept in QGIS. The analysis layers are written with their styles (.qml) to a folder for each analysis, made in the folder of the project file, and added as ordinary layers in a group. A record of the print layout (<code>qlae_layout.json</code>) is written too: right-click the group in the layer panel and choose "Make print layout" to make the layout without the plugin's window. The dedicated DEM (<code>dem_for_geopdf.tif</code>) and a GeoPDF made by Maps4QGIS are written to the same folder (not added as layers).</td></tr>
           <tr><th>Print layout</th><td>A temporary record: one layout named "Quick Landscape Analysis Explorer", replaced by each new one.</td></tr>
         </table>
         <h3>Resolution</h3>
@@ -458,10 +461,10 @@
         <h2>6. Reusing DEMs</h2>
         <ul>
           <li>Fetched DEM tiles are kept, and an analysis of the same place fetches only the missing ones. Kept: VIRTUAL SHIZUOKA, the two Nagano DEMs, Gifu grids, Rhineland-Palatinate and Bavaria DGM1, GSI elevation tiles, AWS Terrain Tiles, and AHN4 and IGN LiDAR HD (in chunks on a fixed grid). LINZ is not kept.</li>
-          <li>By default they are kept for the QGIS run in <code>&lt;project&gt;/quick_landscape_analysis/dem_session/</code>, removed by an analysis after QGIS is started again.</li>
+          <li>By default they are kept for the QGIS run in a folder made in the folder of the project file, removed by an analysis after QGIS is started again.</li>
           <li>In the advanced settings (the gear at the right of Region), a folder of your own (the QLAE folder) keeps them until you remove them.</li>
           <li>Sources with survey years (VIRTUAL SHIZUOKA, Rhineland-Palatinate) check the years every time and fetch a newer survey.</li>
-          <li>With "QLAE folder" (under Local) as the DEM source, an analysis uses only the kept tiles, without the network. A second list chooses whose tiles, and the preview shows their area with a mesh. The preview stays where it is; an option in the advanced settings fits it to all the kept tiles when they are chosen (tiles far apart then show as small specks). Parts without tiles are left blank (only the DEM for the GeoPDF fills its gaps from the network).</li>
+          <li>With "QLAE folder" (under Local) as the DEM source, an analysis uses only the kept tiles, without the network. A second list chooses whose tiles, and the preview shows their area with a mesh. The preview stays where it is; an option in the advanced settings fits it to all the kept tiles when they are chosen (tiles far apart then show as small specks). Parts without tiles are left blank (only the dedicated DEM fills its gaps from the network).</li>
           <li>After an analysis, the Status section tells how many tiles were reused and downloaded.</li>
         </ul>
       </section>
@@ -484,11 +487,11 @@
 
       <section id="en-crs">
         <h2>8. CRS for Maps4QGIS</h2>
-        <p>The GeoPDF and the DEM for it are made in the preview's CRS, which comes from the QGIS main map ("Get the centre, CRS and scale from the QGIS main map"). Before opening Maps4QGIS, set the QGIS project (main map) to the CRS below and get it into the preview again.</p>
+        <p>The GeoPDF and its dedicated DEM are made in the preview's CRS, which comes from the QGIS main map ("Get the centre, CRS and scale from the QGIS main map"). Before opening Maps4QGIS, set the QGIS project (main map) to the CRS below and get it into the preview again.</p>
         <table>
           <tr><th>Japan</th><td>The place's <b>JGD2011 Japan Plane Rectangular CS</b> (EPSG:6669–6687) is recommended. Maps4QGIS's "Fetch DEM automatically" (GSI elevation tiles) works for maps in Japan in any CRS (for maps in a CRS other than a plane rectangular CS or JGD2011 latitude/longitude, the DEM is made in JGD2011 latitude/longitude).</td></tr>
           <tr><th>Elsewhere</th><td>The region's projected CRS (a UTM zone or the national grid) is recommended. Maps4QGIS corrects the rotation (meridian convergence) of projected CRSs; it does not correct the distortion of wide or high-latitude maps.</td></tr>
-          <tr><th>Always</th><td>Use a CRS with an EPSG code. The DEM needs its position and an EPSG code, and the GeoPDF and the DEM must be in the same CRS (a latitude/longitude DEM is the exception). The <code>dem_for_geopdf.tif</code> QLAE makes meets these conditions.</td></tr>
+          <tr><th>Always</th><td>Use a CRS with an EPSG code. The DEM needs its position and an EPSG code, and the GeoPDF and the DEM must be in the same CRS (a latitude/longitude DEM is the exception). The dedicated DEM QLAE makes (<code>dem_for_geopdf.tif</code>) meets these conditions.</td></tr>
         </table>
         <div class="note">In Mercator, such as Web Mercator (EPSG:3857), distances on the map are longer than on the ground (about 1.2 times in Japan, 1.6 times at 52° north), so it does not suit a map for reading distances in the field. When the preview is in Mercator, QLAE suggests a CRS for the place (a plane rectangular CS in Japan, a UTM zone elsewhere) before it makes a GeoPDF or opens Maps4QGIS. For a Mercator GeoPDF, Maps4QGIS still scales the 3D view to ground lengths at the map's centre latitude (wide maps are slightly off at their edges).</div>
       </section>
@@ -498,7 +501,7 @@
         <p>Maps4QGIS is the QGIS version of Avid Maps Extra, bundled with QLAE. It opens in the browser from a small server QLAE runs on this PC; maps are converted and saved in the browser.</p>
         <h3>Opening it</h3>
         <ul>
-          <li><b>From analysis management (guided)</b>: "Maps4QGIS" at the bottom right makes a GeoPDF of the current preview with the chosen paper and resolution, puts it in the analysis ZIP and in <code>&lt;project&gt;/quick_landscape_analysis/exports/&lt;analysis name&gt;/geopdf.pdf</code>, and opens the map with an import guide.</li>
+          <li><b>From analysis management (guided)</b>: "Maps4QGIS" at the bottom right makes a GeoPDF of the current preview with the chosen paper and resolution, puts it in the analysis ZIP and in the same folder for each analysis that layers are exported to, and opens the map with an import guide.</li>
           <li><b>Open without guide</b>: opens the same map without making a GeoPDF or showing the guide.</li>
           <li><b>Mobile PWA</b>: opens the Avid Maps overview page (see About Avid Maps).</li>
           <li>When no analysis is being managed, "Maps4QGIS" at the bottom right opens it directly; "Maps4QGIS from QLAE" in the QGIS Plugins menu opens it without the QLAE window.</li>
@@ -507,10 +510,12 @@
         <ol>
           <li>Click <code>▤</code> (Map Library), then "Start import".</li>
           <li>Select <code>geopdf.pdf</code> from the analysis ZIP list.</li>
-          <li>Click "Choose a DEM" and select <code>dem_for_geopdf.tif</code>.</li>
+          <li>Click "Choose a DEM" and select the dedicated DEM (<code>dem_for_geopdf.tif</code>).</li>
           <li>Choose the conversion quality and click "Convert".</li>
         </ol>
         <p class="muted">The file to choose blinks when each picker opens. Other PDFs or DEMs can be chosen with "Open another file". For an analysis without a DEM, import the GeoPDF in 2D or choose another DEM.</p>
+        <h3>Importing the GeoPDF (without the guide)</h3>
+        <p>An analysis ZIP can be chosen in the import. Choosing an analysis ZIP loads the GeoPDF and its dedicated DEM (<code>dem_for_geopdf.tif</code>). When a separately exported GeoPDF is chosen, its dedicated DEM can be loaded by choosing the matching analysis ZIP as the DEM.</p>
         <h3>Map buttons</h3>
         <table>
           <tr><th><code>▤</code> Map Library</th><td>GeoPDF import, stored maps, backup.</td></tr>
@@ -530,6 +535,7 @@
           <li>Avid Maps is a field map app (a PWA running in the browser) that imports GeoPDFs for offline use on site. It is for site-specific maps, not tile maps.</li>
           <li>Only <b>Avid Maps Extra</b> is provided now; the earlier version is no longer provided.</li>
           <li>Maps4QGIS is the QGIS version of Avid Maps Extra.</li>
+          <li>Avid Maps Extra does not read analysis ZIPs. Choose the GeoPDF and its dedicated DEM separately.</li>
           <li>Overview page: <a href="https://avid.mokuren.ne.jp/avidmaps/system_overview.php">https://avid.mokuren.ne.jp/avidmaps/system_overview.php</a></li>
         </ul>
       </section>

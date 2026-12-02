@@ -39,6 +39,10 @@ The browser then opens the bundled map app with an operation guide. Click
 ZIP list, click Choose a DEM, select `dem_for_geopdf.tif`, choose the conversion
 quality, and click Convert. The PDF and DEM file choices blink when each picker
 opens. The app also offers Open another file for unrelated PDFs or DEMs.
+An analysis ZIP can be chosen as it is: with Start import it loads the GeoPDF
+and `dem_for_geopdf.tif` together, and with Choose a DEM it loads the DEM.
+The GeoPDF button also puts its GeoPDF in the analysis ZIP, with the DEM fitted
+to it.
 `案内なしで開く` starts the same desktop app without making a GeoPDF or showing
 the analysis guide. The local desktop app and the online/mobile PWA have
 separate browser storage. To use the map on a phone, move the PDF and DEM to

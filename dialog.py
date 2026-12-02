@@ -1263,6 +1263,12 @@ class LandscapeExplorerDialog(QDialog):
         layout.addWidget(preview_box, 1)
         self.exportBox = self._build_export_box()
         layout.addWidget(self.exportBox)
+        # The credit under the Export box, outside it, as in Forestry
+        # Operations Lite.
+        self.pluginCredit = QLabel("Developed by Avid Tree Work", panel)
+        self.pluginCredit.setStyleSheet("color: #888; font-size: 8pt;")
+        self.pluginCredit.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.pluginCredit)
         layout.addStretch(0)
         return panel
 
@@ -2267,7 +2273,10 @@ class LandscapeExplorerDialog(QDialog):
          'size.')
 
         del args
-        if self._geoPdfTask is not None:
+        if (
+            self._geoPdfTask is not None
+            or self._maps4qgisPackageTask is not None
+        ):
             return
         self._show_status(tr("Exporting a GeoPDF...", "GeoPDFを書き出します…"))
         cancelled = tr(
@@ -2310,6 +2319,14 @@ class LandscapeExplorerDialog(QDialog):
         if not path.lower().endswith(".pdf"):
             path += ".pdf"
         settings.setValue("qlae/geopdf_dir", os.path.dirname(path))
+        # In analysis management (where Export is available) the GeoPDF also
+        # goes into the analysis ZIP with its DEM, as for Maps4QGIS, so the
+        # ZIP alone gives Maps4QGIS both.
+        if self._managementPackagePath:
+            self._start_packaged_geopdf(
+                self._managementPackagePath, dpi, copy_to=path
+            )
+            return
         self._start_geopdf_task(path, dpi, width_px, height_px)
 
     def _start_geopdf_task(
@@ -4353,13 +4370,22 @@ class LandscapeExplorerDialog(QDialog):
         )
         if dpi is None:
             return
+        self._start_packaged_geopdf(package_path, dpi, open_maps=True)
+
+    def _start_packaged_geopdf(
+        self, package_path, dpi, open_maps=False, copy_to=None
+    ):
+        """Make the preview's GeoPDF, put it in the analysis ZIP (with the
+        DEM fitted to it) and in the exports folder, then open Maps4QGIS
+        (``open_maps``) or copy it to ``copy_to`` (the GeoPDF button)."""
+
         width_mm, height_mm = self._paper_size_mm()
         folder = packages.export_directory(package_path)
         try:
             os.makedirs(folder, exist_ok=True)
         except OSError as error:
             self._show_status(str(error))
-            return
+            return False
         temporary = os.path.join(
             folder, ".geopdf.{}.pdf".format(uuid.uuid4().hex)
         )
@@ -4368,6 +4394,8 @@ class LandscapeExplorerDialog(QDialog):
             "package": package_path,
             "temporary": temporary,
             "destination": os.path.join(folder, "geopdf.pdf"),
+            "open_maps": open_maps,
+            "copy_to": copy_to,
             "crs_wkt": gdal_wkt(
                 self.previewCanvas.mapSettings().destinationCrs()
             ),
@@ -4385,6 +4413,41 @@ class LandscapeExplorerDialog(QDialog):
             int(round(height_mm / 25.4 * dpi)),
             finished=self._maps4qgis_pdf_finished,
         )
+        return True
+
+    def _copy_packaged_geopdf(self, pending, source, zip_error=None):
+        """The GeoPDF button's copy at the chosen place; its status. The
+        copy is made even when the ZIP could not take the GeoPDF."""
+
+        try:
+            # The exports folder's geopdf.pdf may itself be the place chosen.
+            if not (
+                os.path.exists(pending["copy_to"])
+                and os.path.samefile(source, pending["copy_to"])
+            ):
+                shutil.copyfile(source, pending["copy_to"])
+        except OSError as error:
+            self._show_status(
+                tr(
+                    "The GeoPDF could not be saved: {}",
+                    "GeoPDFを保存できませんでした：{}",
+                ).format(error)
+            )
+            return
+        text = tr("GeoPDF saved: {}", "GeoPDFを保存しました：{}").format(
+            pending["copy_to"]
+        )
+        if zip_error is None:
+            text += "\n" + tr(
+                "It was also put in the analysis ZIP, with the DEM for it.",
+                "解析ZIPにも、合わせたDEMとともに入れました。",
+            )
+        else:
+            text += "\n" + tr(
+                "It could not be put in the analysis ZIP: {}",
+                "解析ZIPには入れられませんでした：{}",
+            ).format(zip_error)
+        self._show_status(text)
 
     def _maps4qgis_pdf_finished(self, task, ok):
         pending = self._maps4qgisPending
@@ -4433,12 +4496,17 @@ class LandscapeExplorerDialog(QDialog):
         self.languageButton.setEnabled(True)
         self.maps4qgisLink.setEnabled(True)
         if not ok:
-            self._show_status(
-                tr(
-                    "Could not add GeoPDF to the analysis ZIP: {}",
-                    "GeoPDFを解析ZIPへ追加できませんでした：{}",
-                ).format(task.errorMessage)
-            )
+            if pending.get("copy_to"):
+                self._copy_packaged_geopdf(
+                    pending, pending["temporary"], task.errorMessage
+                )
+            else:
+                self._show_status(
+                    tr(
+                        "Could not add GeoPDF to the analysis ZIP: {}",
+                        "GeoPDFを解析ZIPへ追加できませんでした：{}",
+                    ).format(task.errorMessage)
+                )
             _remove_temporary_file(pending["temporary"])
             return
         package_path = pending["package"]
@@ -4483,12 +4551,17 @@ class LandscapeExplorerDialog(QDialog):
                     self._enter_management(package_path, checked_ids)
             self._refresh_saved_analyses(package_path)
         if package_error is not None:
-            self._show_status(
-                tr(
-                    "Could not add GeoPDF to the analysis ZIP: {}",
-                    "GeoPDFを解析ZIPへ追加できませんでした：{}",
-                ).format(package_error)
-            )
+            if pending.get("copy_to"):
+                self._copy_packaged_geopdf(
+                    pending, pending["temporary"], package_error
+                )
+            else:
+                self._show_status(
+                    tr(
+                        "Could not add GeoPDF to the analysis ZIP: {}",
+                        "GeoPDFを解析ZIPへ追加できませんでした：{}",
+                    ).format(package_error)
+                )
             _remove_temporary_file(pending["temporary"])
             _remove_temporary_file(task.stagedFolderDem)
             return
@@ -4499,6 +4572,17 @@ class LandscapeExplorerDialog(QDialog):
                 task.folderDemWarning = str(error)
             finally:
                 _remove_temporary_file(task.stagedFolderDem)
+        if not pending.get("open_maps"):
+            # The GeoPDF button: the exports folder's copy, then the place
+            # chosen.
+            try:
+                os.replace(pending["temporary"], pending["destination"])
+                source = pending["destination"]
+            except OSError:
+                source = pending["temporary"]
+            self._copy_packaged_geopdf(pending, source)
+            _remove_temporary_file(pending["temporary"])
+            return
         try:
             os.replace(pending["temporary"], pending["destination"])
             url = get_server().guided_url(pending["package"])
