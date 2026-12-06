@@ -156,14 +156,19 @@ def is_same_file_path(first, second):
     )
 
 
-def rename_package(path, new_name):
+def rename_package(path, new_name, retry=None):
     """Rename an analysis: the ZIP file and the name in its manifest.
 
     The ZIP is written anew beside the old one (a ZIP member cannot be
     replaced in place), then swapped in. When the old ZIP cannot be removed
     (in use, on Windows), the new one is removed again and nothing changes.
-    Returns the new path.
+    ``retry(operation)`` runs the swap and the removal of the old ZIP, and
+    may run them again while the file is still held (on Windows a file let
+    go of can stay locked for a moment). Returns the new path.
     """
+
+    def run(operation):
+        return retry(operation) if retry is not None else operation()
 
     path = os.path.abspath(path)
     name = normalized_name(new_name)
@@ -199,11 +204,11 @@ def rename_package(path, new_name):
                 ):
                     shutil.copyfileobj(reader, writer, 1024 * 1024)
         if same_file:
-            os.replace(temporary, path)
+            run(lambda: os.replace(temporary, path))
         else:
-            os.replace(temporary, new_path)
+            run(lambda: os.replace(temporary, new_path))
             try:
-                os.remove(path)
+                run(lambda: os.remove(path))
             except OSError:
                 os.remove(new_path)
                 raise

@@ -10,6 +10,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import uuid
 import zipfile
 
@@ -19,6 +20,7 @@ from qgis.PyQt.QtCore import (
     QCoreApplication,
     QDir,
     QEvent,
+    QEventLoop,
     QLineF,
     QProcess,
     QRect,
@@ -134,6 +136,7 @@ from .ui_fonts import (
 )
 from .layer_combo import (
     LayerTreeOrderComboBox,
+    LayerVisibilityButton,
     add_layer_choice,
     align_layer_choice_labels,
 )
@@ -761,6 +764,14 @@ class LandscapeExplorerDialog(QDialog):
         self._previewLayersTimer.setSingleShot(True)
         self._previewLayersTimer.setInterval(0)
         self._previewLayersTimer.timeout.connect(self._update_preview_layers)
+        # Analysis management: the analysis layers drawn in the preview are
+        # put on in the QGIS layer panel, so the main map shows them too.
+        self._mainLayersTimer = QTimer(self)
+        self._mainLayersTimer.setSingleShot(True)
+        self._mainLayersTimer.setInterval(0)
+        self._mainLayersTimer.timeout.connect(
+            self._write_analysis_visibility
+        )
         # Set when the layer panel changed while the window was closed.
         self._previewLayersPending = False
         # The project layers in the preview, top first. In analysis
@@ -1002,6 +1013,29 @@ class LandscapeExplorerDialog(QDialog):
         )
         self.managementPanel.renameRequested.connect(self._rename_analysis)
         self.managementPanel.layersChanged.connect(self._update_preview_layers)
+        # What decides which analysis layers the preview draws: the ticks
+        # (also when analysis management starts), and the base map and the
+        # overlay with their on/off (an analysis layer can be chosen there,
+        # the analysis orthophoto as the base map).
+        self.managementPanel.layersChanged.connect(
+            lambda: self._mainLayersTimer.start()
+        )
+        self.managementPanel.baseMapToggled.connect(
+            self._base_map_ticked
+        )
+        for button, combo in (
+            (self.baseVisibilityButton, self.baseMapCombo),
+            (self.overlayVisibilityButton, self.overlayLayerCombo),
+        ):
+            combo.layerChanged.connect(
+                lambda *_args: self._mainLayersTimer.start()
+            )
+            combo.activated.connect(
+                lambda *_args: self._mainLayersTimer.start()
+            )
+            button.wantedChosen.connect(
+                lambda *_args: self._mainLayersTimer.start()
+            )
         self.managementPanel.restoreWindowButton.clicked.connect(
             self._restore_normal_window
         )
@@ -4575,6 +4609,7 @@ class LandscapeExplorerDialog(QDialog):
             )
             if project.mapLayer(layer_id) is not None
         }
+        base_map = self._package_base_map(package_path)
         # The QGIS /vsizip/ providers keep the ZIP open on Windows. Follow
         # the same release-and-restore sequence used by analysis renaming.
         if was_managing:
@@ -4586,7 +4621,9 @@ class LandscapeExplorerDialog(QDialog):
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         package_error = None
         try:
-            os.replace(task.stagedPackage, package_path)
+            _retry_while_locked(
+                lambda: os.replace(task.stagedPackage, package_path)
+            )
         except OSError as error:
             package_error = error
         finally:
@@ -4604,6 +4641,7 @@ class LandscapeExplorerDialog(QDialog):
                 ]
                 if was_managing:
                     self._enter_management(package_path, checked_ids)
+                self._restore_package_base_map(package_path, base_map)
             self._refresh_saved_analyses(package_path)
         if package_error is not None:
             if pending.get("copy_to"):
@@ -4678,6 +4716,48 @@ class LandscapeExplorerDialog(QDialog):
                     "GeoPDFは保存しましたが、ブラウザを開けませんでした：{}",
                 ).format(url)
             )
+
+    def _package_base_map(self, package_path):
+        """The analysis layer chosen as the base map (the analysis
+        orthophoto, ...), for choosing it again after the analysis's layers
+        are loaded again (new layer IDs): (ZIP member, layer name, layer
+        ID), or None. The name too: a regional layer can read a basic
+        file."""
+
+        layer = self.baseMapCombo.currentLayer()
+        if layer is None or layer.customProperty(
+            "qlae/package_path", ""
+        ) != os.path.abspath(package_path):
+            return None
+        return (_layer_member(layer, package_path), layer.name(), layer.id())
+
+    def _restore_package_base_map(self, package_path, base_map):
+        """Choose again, as the base map, the analysis layer that was it
+        (see _package_base_map)."""
+
+        if base_map is None:
+            return
+        member, name, old_id = base_map
+        layer = next(
+            (
+                layer
+                for layer in _package_layers(package_path)
+                if _layer_member(layer, package_path) == member
+                and layer.name() == name
+            ),
+            None,
+        )
+        if layer is None:
+            return
+        # The lists do not have the layers loaded again yet.
+        self._refresh_preview_layer_choices()
+        self.baseMapCombo.setLayer(layer)
+        if self.baseMapCombo.currentLayer() is not layer:
+            return
+        # A choice kept in the project follows to the new layer ID.
+        if _stored_preview_layer_id(_PREVIEW_BASE_MAP_KEY) == old_id:
+            self._store_layer_choice(_PREVIEW_BASE_MAP_KEY, self.baseMapCombo)
+        self._update_preview_layers()
 
     def _refresh_preview_layer_choices(self, *args):
         del args
@@ -4836,6 +4916,8 @@ class LandscapeExplorerDialog(QDialog):
     def _restore_visibility_choices(self):
         for button, combo, key in self._visibility_choices():
             button.setWanted(self._stored_on(key, combo))
+        # The analysis orthophoto's tick follows the base map's on/off.
+        self._mainLayersTimer.start()
 
     def _store_layer_choice(self, key, combo):
         project = QgsProject.instance()
@@ -5307,6 +5389,7 @@ class LandscapeExplorerDialog(QDialog):
             for layer_id in self.managementPanel.checkedLayerIds()
             if project.mapLayer(layer_id) is not None
         }
+        base_map = self._package_base_map(path)
         self._exit_management()
         self.previewCanvas.stopRendering()
         self.mainCanvas.stopRendering()
@@ -5317,7 +5400,9 @@ class LandscapeExplorerDialog(QDialog):
         error = None
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            new_path = packages.rename_package(path, new_name)
+            new_path = packages.rename_package(
+                path, new_name, retry=_retry_while_locked
+            )
         except (packages.PackageError, OSError, zipfile.BadZipFile) as caught:
             error = caught
             new_path = path
@@ -5339,6 +5424,7 @@ class LandscapeExplorerDialog(QDialog):
                 if _layer_member(layer, new_path) in checked_members
             ]
             entered = self._enter_management(new_path, checked_ids)
+            self._restore_package_base_map(new_path, base_map)
         if error is not None:
             self.resultEdit.setPlainText(
                 tr(
@@ -5366,6 +5452,76 @@ class LandscapeExplorerDialog(QDialog):
             self.resultEdit.setPlainText(text)
 
     # ----------------------------------------------------------------------
+
+    def _write_analysis_visibility(self):
+        """Analysis management: the analysis's layers as the preview draws
+        them, on or off in the QGIS layer panel, so the main map shows the
+        same. A layer is on when it is ticked, or chosen as the base map or
+        the overlay with its button on (the analysis orthophoto has no tick:
+        it follows the base map). Turning a layer on turns on its groups.
+        One way only: the layer panel is not read back; the next change here
+        writes all of them again.
+        """
+
+        if not self._alive() or not self._in_management():
+            return
+        base_layer = self.baseMapCombo.currentLayer()
+        # The analysis orthophoto's tick shows the base map's on/off.
+        self.managementPanel.setBaseMapState(
+            base_layer.id() if base_layer is not None else None,
+            bool(self.baseVisibilityButton.wanted()),
+        )
+        root = QgsProject.instance().layerTreeRoot()
+        shown = set(self.managementPanel.checkedLayerIds())
+        for button, combo in (
+            (self.baseVisibilityButton, self.baseMapCombo),
+            (self.overlayVisibilityButton, self.overlayLayerCombo),
+        ):
+            layer = combo.currentLayer()
+            if layer is not None and button.wanted():
+                shown.add(layer.id())
+        decided = []
+        LayerVisibilityButton.beginPluginChange()
+        try:
+            for layer_id in self.managementPanel.layerIds():
+                node = root.findLayer(layer_id)
+                if node is None:
+                    continue
+                on = layer_id in shown
+                items = [node]
+                if on:
+                    parent = node.parent()
+                    # The root (the only node without a parent) is not a
+                    # group to check.
+                    while (
+                        isinstance(parent, QgsLayerTreeGroup)
+                        and parent.parent() is not None
+                    ):
+                        items.append(parent)
+                        parent = parent.parent()
+                for item in items:
+                    if item.itemVisibilityChecked() != on:
+                        item.setItemVisibilityChecked(on)
+                decided.extend(items)
+        finally:
+            LayerVisibilityButton.endPluginChange()
+        # The buttons give back what they changed when the QGIS main window
+        # comes in front; what is set here stays (it is for the main map).
+        for button, _in_use in self._visibility_buttons():
+            button.keep(decided)
+
+    def _base_map_ticked(self, layer_id, on):
+        """The analysis orthophoto chosen as the base map was ticked or
+        unticked in the list: as a click on the base map's on/off button."""
+
+        layer = self.baseMapCombo.currentLayer()
+        if layer is None or layer.id() != layer_id:
+            # Not the base map (any more): show the state again.
+            self._mainLayersTimer.start()
+            return
+        button = self.baseVisibilityButton
+        button.setWanted(on)
+        button.wantedChosen.emit(on)
 
     def _update_preview_layers(self, *args):
         del args
@@ -10340,6 +10496,43 @@ def _write_layout_record(folder, values):
         encoding="utf-8",
     ) as stream:
         json.dump(record, stream, ensure_ascii=False, indent=2)
+
+
+def _retry_while_locked(operation, seconds=10.0):
+    """Run ``operation`` (a file swap or removal), again while the file is
+    still held.
+
+    On Windows a ZIP whose layers were just removed can stay locked for a
+    moment (QGIS letting go of it, or a virus scanner or a sync client
+    looking at it): the swap is refused ("access denied") and succeeds a
+    little later. Between tries the events are handled, but not the user's
+    input (the analysis's layers are out while this runs).
+    """
+
+    deadline = time.monotonic() + seconds
+    waiting = False
+    try:
+        while True:
+            try:
+                return operation()
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+            if not waiting:
+                waiting = True
+                QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            QCoreApplication.sendPostedEvents(
+                None, QEvent.Type.DeferredDelete
+            )
+            pause = time.monotonic() + 0.2
+            while time.monotonic() < pause:
+                QCoreApplication.processEvents(
+                    QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents, 50
+                )
+                time.sleep(0.02)
+    finally:
+        if waiting:
+            QApplication.restoreOverrideCursor()
 
 
 def _layer_member(layer, package_path):

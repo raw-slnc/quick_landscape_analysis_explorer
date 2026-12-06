@@ -173,10 +173,9 @@ off future backup reminders there and turn them back on in Specs.
   data sources:
   https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf
   — the outlines were simplified (changed) for this plugin.
-  The Shizuoka and Nagano outlines are simplified from the 2025 N03
-  administrative areas:
-  [MLIT National Land Numerical Information](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html),
-  CC BY 4.0 (modified for this plugin).
+  The Shizuoka and Nagano outlines use a modified version of
+  ["National Land Numerical Information (Administrative Area Data)", 2025 edition](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html)
+  (MLIT, CC BY 4.0).
   The Gifu mesh was made from 3,386 grid-ZIP links in the prefecture's
   elevation map on 2026-11-30. It shows linked sheets, about 90.7% of the
   prefecture's administrative area; a linked ZIP may still have no usable

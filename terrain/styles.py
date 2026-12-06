@@ -100,7 +100,8 @@ def write_catchment_qml(path):
 
     Catchment boundaries run along ridges, so they are kept apart from water
     (blue), the dark brown contours and the slope colours: purple, dashed
-    (3 mm dash, 1 mm gap), 0.4 mm wide, wider than the 100 m contours. A
+    (3 mm dash, 1 mm gap), 0.25 mm wide, a little wider than the 100 m
+    contours (0.23 mm). A
     white line underneath (opaque for whole catchments) keeps them readable
     on dark hillshade or CS-map areas. Sizes are in mm, so they follow the
     paper.
@@ -158,8 +159,8 @@ def write_catchment_qml(path):
     root = QgsRuleBasedRenderer.Rule(None)
     # (rule, label, line width, line alpha, white width, white alpha)
     for expression, label, width, alpha, halo_width, halo_alpha in (
-        ('"complete" = 1', "whole", "0.4", 255, "0.8", 255),
-        ('"complete" = 0', "cut by the DEM edge", "0.25", 140, "0.6", 70),
+        ('"complete" = 1', "whole", "0.25", 255, "0.5", 255),
+        ('"complete" = 0', "cut by the DEM edge", "0.15", 140, "0.35", 70),
     ):
         root.appendChild(
             QgsRuleBasedRenderer.Rule(

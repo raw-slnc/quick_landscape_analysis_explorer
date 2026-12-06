@@ -1,10 +1,11 @@
 <!DOCTYPE html>
+
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quick Landscape Analysis Explorer Manual</title>
-  <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>QLAE 操作マニュアル / User manual</title>
+<style>
     :root {
       --bg: #f4f7f1;
       --panel: #fdfefb;
@@ -94,528 +95,1205 @@
       .points { grid-template-columns: 1fr; }
       .toc { columns: 1; }
     }
-  </style>
+  
+    /* Reading order follows the workflow; full reference information stays visible. */
+    html { scroll-behavior: smooth; }
+    a { color: #285e3a; text-underline-offset: 0.18em; }
+    a:focus-visible, button:focus-visible { outline: 3px solid #956500; outline-offset: 3px; }
+    nav { background: var(--panel); padding: 20px; border: 1px solid var(--line); margin-bottom: 32px; border-radius: 10px; }
+    section { scroll-margin-top: 18px; }
+    section section { margin: 24px 0 0; }
+    .lead { font-size: 1.08rem; }
+    .steps { list-style: decimal; margin: 18px 0 24px 28px; }
+    .steps > li { padding: 4px 12px 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+    .steps > li::marker { color: #2d5a30; font-weight: bold; font-size: 1.1em; }
+    .steps h3 { margin: 0 0 8px; padding: 0; border: 0; font-size: 1.08rem; }
+    .steps p { margin: 0; }
+    figure { width: 320px; max-width: 100%; margin: 14px 0 20px; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); box-sizing: border-box; }
+    figcaption { margin-top: 6px; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+    td, th, code, a { overflow-wrap: anywhere; }
+    @media (max-width: 760px) { main { padding: 20px 12px 40px; } header { gap: 10px; } h1 { font-size: 1.45rem; } nav { padding: 14px; } .steps { margin-left: 23px; } th, td { padding: 8px 6px; } }
+    @media print { body { background: white; } main { max-width: none; padding: 0; } .lang-btn { display: none; } .steps > li, tr, figure { break-inside: avoid; } a { color: inherit; } }
+    .intro-credit { font-size: .8rem; white-space: nowrap; }
+    .shot-link { white-space: nowrap; }
+    h2 .shot-link { margin-left: .6em; font-size: .8rem; font-weight: normal; }
+    .shot-link::before { content: "▣ "; }
+    dialog.shot { width: fit-content; max-width: 94vw; max-height: 94vh; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #e9eee5; color: var(--ink); }
+    .toc-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: 0 2px 6px rgba(0, 0, 0, .08); transform: translateY(-110%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
+    .toc-bar.shown { transform: none; visibility: visible; transition: transform .25s ease, visibility 0s; }
+    .toc-bar-inner { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+    .toc-bar-toggle { display: block; width: 100%; padding: 9px 0; border: 0; background: none; color: #2d5a30; font: inherit; font-weight: bold; text-align: left; cursor: pointer; }
+    .toc-bar-toggle::before { content: "▶"; display: inline-block; margin-right: .5em; font-size: .8em; transition: transform .25s ease; }
+    .toc-bar.open .toc-bar-toggle::before { transform: rotate(90deg); }
+    .toc-bar-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
+    .toc-bar.open .toc-bar-body { grid-template-rows: 1fr; }
+    .toc-bar-body > div { min-height: 0; overflow: hidden; }
+    .toc-bar ol { margin: 0 0 12px; padding-left: 2em; max-height: 70vh; overflow-y: auto; }
+    section[id] { scroll-margin-top: 48px; }
+    @media (prefers-reduced-motion: reduce) { .toc-bar, .toc-bar.shown, .toc-bar-body, .toc-bar-toggle::before { transition: none; } }
+    @media print { .toc-bar { display: none; } }
+    dialog.shot::backdrop { background: rgba(0, 0, 0, .6); }
+    dialog.shot[open] { box-sizing: border-box; overflow: hidden; }
+    dialog.shot img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(94vh - 150px); margin: 0 auto; cursor: zoom-out; }
+    dialog.shot p { width: 0; min-width: 100%; margin: 8px 0 0; color: var(--muted); font-size: .85rem; }
+    dialog.shot #shot-caption { text-align: center; }
+    dialog.shot .shot-credits { margin-top: 4px; font-size: .78rem; }
+</style>
 </head>
 <body>
-  <main>
-    <header>
-      <div class="header-text">
-        <h1>Quick Landscape Analysis Explorer</h1>
-        <p class="muted" data-ja>Quick Landscape Analysis Explorer（QLAE）は、DEM から地形の図（陰影起伏・傾斜・CS立体図・等高線・流域範囲図）を作り、現地への持ち出しや資料に合わせた形で書き出す QGIS プラグインです。</p>
-        <p class="muted" data-en>Quick Landscape Analysis Explorer (QLAE) is a QGIS plugin that makes terrain maps (hillshade, slope, CS Map, contours, catchments) from a DEM and exports them in the form each task needs, for the field or for documents.</p>
-      </div>
-      <button class="lang-btn" onclick="toggleLang()">EN / 日本語</button>
-    </header>
-
-    <!-- ===== 日本語 ===== -->
-    <div id="content-ja">
-
-      <nav>
-        <ol class="toc">
-          <li><a href="#ja-purpose">目的と使い方</a></li>
-          <li><a href="#ja-preview">プレビューの操作</a></li>
-          <li><a href="#ja-export">4つのエクスポートと解像度</a></li>
-          <li><a href="#ja-dem">DEM の設定と対応する取得元</a></li>
-          <li><a href="#ja-area">解析範囲</a></li>
-          <li><a href="#ja-reuse">DEM の再利用</a></li>
-          <li><a href="#ja-basic">基本解析</a></li>
-          <li><a href="#ja-crs">Maps4QGIS で開くときの座標系</a></li>
-          <li><a href="#ja-maps">Maps4QGIS の操作</a></li>
-          <li><a href="#ja-avid">Avid Maps について</a></li>
-          <li><a href="#ja-regional">地域解析</a></li>
-          <li><a href="#ja-about">このプラグインについて</a></li>
-        </ol>
-      </nav>
-
-      <section id="ja-purpose">
-        <h2>1. 目的と使い方</h2>
-        <p>QLAE は地形の下見（踏査の前に、ある範囲の地形を DEM から素早く読むこと）のためのプラグインです。傾斜の区分・流域の大きさ・等高線の間隔は、森林の地形を読む目的で固定しています。別の範囲の図どうしを同じ条件で比べ、現地でも同じ見方で確かめられるようにするためです。</p>
-        <div class="points">
-          <div class="point"><b>A判の紙面で作る</b>プレビューは A 判の紙面です。解析も書き出しも、この紙面の枠に合わせます。</div>
-          <div class="point"><b>1つの解析を1つの ZIP に</b>解析は、QGIS プロジェクトファイルのあるフォルダーに ZIP で保存します。後から読み込み直し、別の形で書き出せます。</div>
-          <div class="point"><b>用途に合わせて書き出す</b>現地用の GeoPDF、資料用の画像、QGIS に残すレイヤー、一時的な記録の印刷レイアウト。</div>
-        </div>
-        <h3>基本の流れ</h3>
-        <ol>
-          <li>QGIS プロジェクトを保存します（解析はプロジェクトファイルのあるフォルダーに保存します）。</li>
-          <li>プラグインの窓を開き、左のプレビューを解析したい場所へ動かします。</li>
-          <li>「1. 範囲」でポリゴンレイヤーか「画面の範囲を使用」を選びます。</li>
-          <li>「2. DEM」で取得元を選びます。</li>
-          <li>「3. 解析」で作る図にチェックを入れます（チェックは次に開いたときも覚えています）。</li>
-          <li>解析名を入れて（空欄なら実行した時刻）、「4. 実行」の「実行」を押します。</li>
-          <li>終わると右側が「解析管理」に変わります。見せるレイヤーを選び、書き出します。</li>
-        </ol>
-        <div class="note">同じ解析名では実行できません（解析は上書きしません）。保存した解析は「解析結果」の一覧から読み込めます。</div>
-      </section>
-
-      <section id="ja-preview">
-        <h2>2. プレビューの操作</h2>
-        <table>
-          <tr><th>移動・拡大縮小</th><td>ドラッグで移動、ホイールで拡大縮小（「地図操作（1）」）。縮小は、地球全体が紙面の幅か高さに収まる所までです。</td></tr>
-          <tr><th>中心スナップ</th><td>プレビューの中心から 45 px 以内では赤い十字がマウスに付き、15 px 以内で中心に吸い付きます。その状態のホイールは中心を基準に拡大縮小するので、紙面の中心が動きません。</td></tr>
-          <tr><th>ポリゴン選択（2）</th><td>解析範囲のポリゴンを選びます。クリックで選択、ドラッグで範囲選択、Shift で追加、Ctrl で選択または解除。「ポリゴン選択を解除」で外します。</td></tr>
-          <tr><th>QGIS との受け渡し</th><td>最初の表示は QGIS のメイン地図に合わせます。その後はプレビューだけで動かせます。ボタンで、メイン地図から中心・座標系・縮尺を取り直すことと、メイン地図をプレビューの中心と縮尺に合わせることができます。</td></tr>
-          <tr><th>用紙</th><td>A5〜A0 と縦・横を選べます。用紙を変えると紙面縮尺が変わります。GeoPDF と画像も、選んだ用紙の大きさで書き出します。</td></tr>
-          <tr><th>ベースマップ・オーバーレイ</th><td>プレビューの下で、プロジェクトのレイヤーから選びます。QGIS のスタイルのまま描きます。ベースマップは解析の下、オーバーレイは解析の上です。</td></tr>
-          <tr><th>窓の上の表示</th><td>「国 - 地域：緯度, 経度」。選んだ DEM 取得元の国・地域（ローカル DEM や全世界の取得元では、QGIS の世界地図による中心の国）と、プレビューの中心（WGS84）です。</td></tr>
-        </table>
-      </section>
-
-      <section id="ja-export">
-        <h2>3. 4つのエクスポートと解像度</h2>
-        <p>解析管理の「エクスポート」から書き出します。GeoPDF・画像・印刷レイアウトはプレビューに見えているとおりに描き、レイヤーは見え方によらず解析のすべてのレイヤーを書き出します。</p>
-        <table>
-          <tr><th>GeoPDF</th><td>現地調査用。GeoPDF を読む現地地図アプリで開きます。裏で作り、レイヤーは GeoPDF のレイヤーとして残ります。保存先は選べます。同じ GeoPDF を、その専用DEM（GeoPDF と同じ座標系で紙面全体を覆う DEM）とともに解析 ZIP にも入れます（解析 ZIP に入るのは最後に書き出した1つです）。</td></tr>
-          <tr><th>画像</th><td>QGIS の外の資料用。PNG・JPEG・TIFF をワールドファイル付きで、用紙の大きさで書き出します。ボタンが今の形式を示し、右のボタンで形式を切り替えます。</td></tr>
-          <tr><th>レイヤー</th><td>QGIS に残す調査情報。解析のレイヤーをスタイル（.qml）付きで、プロジェクトファイルのあるフォルダーに解析ごとのフォルダーを作って書き出し、普通のレイヤーとしてグループに置きます。印刷レイアウトの記録（<code>qlae_layout.json</code>）も書くので、レイヤーパネルでそのグループを右クリックし「印刷レイアウトを作成」で、プラグインの窓なしにレイアウトを作れます。専用DEM（dem_for_geopdf.tif）と、Maps4QGIS で作った GeoPDF も同じフォルダに書き出します（レイヤーには置きません）。</td></tr>
-          <tr><th>印刷レイアウト</th><td>一時的な記録。「Quick Landscape Analysis Explorer」という名前のレイアウトを1つ作り、作るたびに置き換えます。</td></tr>
-        </table>
-        <h3>解像度</h3>
-        <ul>
-          <li>GeoPDF と画像はそれぞれ解像度を選べます：96・150・200・300・600 dpi と「カスタム…」（1〜3000 dpi）。初期値は GeoPDF 300 dpi、画像 200 dpi。GeoPDF の解像度は、陰影起伏やベースマップなど画像の部分の細かさです。</li>
-          <li>一覧の「*」は処理上限の目安です。用紙ごとに、1枚の画像が 6,000 万画素以内に収まるいちばん細かい解像度（50 dpi 刻み）です。それを超えると、そのまま書き出すか上限で書き出すかを尋ねます。</li>
-          <li>1枚の画像が約 2 GB を超えるときは、より強く注意します。メモリの少ない PC では失敗することがあります。</li>
-          <li>印刷レイアウトは、QGIS のレイアウト側の書き出し解像度（変えなければ 300 dpi）に従います。</li>
-        </ul>
-      </section>
-
-      <section id="ja-dem">
-        <h2>4. DEM の設定と対応する取得元</h2>
-        <p>「2. DEM」の一覧から取得元を選びます。一覧は地域ごとにまとまっていて、プレビューが掛かる地域の取得元だけが出ます。プレビューが選んだ取得元の地域から出ると選択は外れ、戻っても元には戻りません。この QGIS で読めない取得元（LERC に対応しない GDAL での LINZ）は灰色で残り、理由はツールチップに出ます。</p>
-        <table class="grid">
-          <tr><th>取得元</th><th>セル</th><th>提供・ライセンス</th></tr>
-          <tr><td>ローカル DEM ファイル</td><td>ファイルのまま</td><td>—</td></tr>
-          <tr><td>QLAE フォルダ（ローカル）</td><td>保存した取得元のまま</td><td>保存した取得元に従う（「6. DEM の再利用」）</td></tr>
-          <tr><td>国土地理院 標高タイル：利用可能な最高解像度・DEM1A 1 m・DEM5A 5 m・DEM10B 10 m</td><td>1〜10 m</td><td>国土地理院（国土地理院標高タイル）</td></tr>
-          <tr><td>VIRTUAL SHIZUOKA LP/Grid 0.5 m DTM（静岡県）</td><td>0.5 m</td><td>静岡県、CC BY 4.0</td></tr>
-          <tr><td>長野県 砂防課 R3-4 0.5 m DEM・林務部 0.5 m DEM（長野県）</td><td>0.5 m</td><td>長野県（G空間情報センターのデータセットのページを参照）</td></tr>
-          <tr><td>岐阜県 公開グリッド標高データ</td><td>図郭により異なる（0.5〜5 m）</td><td>岐阜県。<a href="https://gis-gifu.jp/gifu/Agreement?IsPost=False&amp;MapId=7&amp;RequestPage=%2Fgifu%2FMap%3Fmid%3D7">利用条件</a>：出典表示・非営利利用。用途により測量法上の承認が必要</td></tr>
-          <tr><td>AHN4 DTM（オランダ）</td><td>0.5 m</td><td>Rijkswaterstaat / PDOK、CC0</td></tr>
-          <tr><td>IGN LiDAR HD MNT（フランス）</td><td>0.5 m</td><td>IGN、Licence Ouverte / Open Licence（Etalab 2.0）</td></tr>
-          <tr><td>ラインラント＝プファルツ DGM1（ドイツ）</td><td>1 m</td><td>©GeoBasis-DE / LVermGeoRP（取得年）、dl-de/by-2-0</td></tr>
-          <tr><td>バイエルン DGM1（ドイツ）</td><td>1 m</td><td>Bayerische Vermessungsverwaltung、CC BY 4.0</td></tr>
-          <tr><td>LINZ DEM（ニュージーランド。LERC 対応の GDAL が必要）</td><td>1 m</td><td>Toitū Te Whenua LINZ ほか、CC BY 4.0</td></tr>
-          <tr><td>AWS Terrain Tiles（Mapzen Terrarium）ズーム 12〜14（全世界）</td><td>地域で異なる</td><td>Mapzen / AWS Open Data と元データの提供者</td></tr>
-        </table>
-        <ul>
-          <li>VIRTUAL SHIZUOKA とラインラント＝プファルツは、タイルの最新の測量の欠けを古い測量で補います。使った測量年は印刷レイアウトに出ます。</li>
-          <li>プレビュー内にある静岡県・長野県・岐阜県・フランス・ドイツ・ニュージーランド・オランダの範囲を、取得元の選択に関係なく、まとめて網目で示します。地域の取得元を選ぶと、その地域の境界を破線で足します（ローカルDEMとQLAEフォルダは、そのデータのある範囲を示します）。網目は公開タイルのある範囲で、タイルの一部にしか標高が無いこともあります。保存済みのタイルは、標高のある所だけを網目で示します（初めの1回は裏で調べます）。静岡県は県全域の輪郭を目安に使い、海岸部などにデータの欠けがある場合があります。岐阜県の網目はグリッドZIPのリンクがある図郭です。ZIPに利用できる格子がない図郭もあります。</li>
-          <li>岐阜県のデータは実行前に利用条件への同意を求めます。公開図郭は県全域ではありません。LEM形式と座標付きCSV・TXTをGeoTIFFに変換して使います。1つの図郭に複数の測量があるときは、いちばん細かい解像度の新しい測量を使い、値のない所（川の縁など）を同じ図郭の粗いLEM（例：2019年0.5 mの周りを2013年1 m）で埋めます。</li>
-          <li>「ローカル DEM ファイル」を選ぶとすぐにファイルを選ぶ画面が開きます。「…」で別のファイルを、その右のボタンでプレビューをローカル DEM に合わせ直します。</li>
-          <li>位置情報のない DEM（CAD の DXF・DWG、位置や座標系のないラスター）は、選ぶと変換の窓が開きます。座標系・X と Y の入れ替え・単位を選ぶと、ファイルの座標をその座標系の値として DEM に変換し、ダウンロードした DEM と比べて合っているかを「状態」に示します（参考の機能です）。</li>
-        </ul>
-      </section>
-
-      <section id="ja-area">
-        <h2>5. 解析範囲</h2>
-        <table>
-          <tr><th>ポリゴンレイヤー</th><td>選んだポリゴン、または（「選択したポリゴン地物のみを使用」を外すと）プレビューに入るポリゴンを、プレビューで切って使います。多くのポリゴンは解析の中でまとめ、壊れたポリゴンは先に直します。</td></tr>
-          <tr><th>画面の範囲を使用</th><td>プレビューの範囲をそのまま使います。流域範囲図はこのときだけ選べます。</td></tr>
-          <tr><th>出力の枠</th><td>どの図も、範囲を囲む A 判の枠1つに合わせます。枠の外の DEM も、縁の値を正しく計算するために使うことがあります。</td></tr>
-          <tr><th>流域範囲図のとき</th><td>DEM を枠の 3 倍の幅・高さで取得します。流域と等高線はその範囲で、陰影起伏・傾斜・CS立体図は枠の周り 96 セルで計算し、枠で切ります。</td></tr>
-        </table>
-        <div class="note">解析の前に、読む DEM の大きさと使うメモリを見積もります。0.5 m の DEM で約 40 km² から確認を求め、PC の空きメモリに収まらないときはより強く注意します。実行中は「状態」の見出しの右にメモリの使用量が出ます。</div>
-      </section>
-
-      <section id="ja-reuse">
-        <h2>6. DEM の再利用</h2>
-        <ul>
-          <li>一度取得した DEM のタイルは残し、同じ場所の解析では足りない分だけを取得します。対象：VIRTUAL SHIZUOKA、長野県の2種、岐阜県のグリッド、ラインラント＝プファルツとバイエルン DGM1、国土地理院の標高タイル、AWS Terrain Tiles、AHN4 と IGN LiDAR HD（決まった格子で区切って保存）。LINZ は残しません。</li>
-          <li>保存先は初期では、プロジェクトファイルのあるフォルダーにできる、QGIS を起動している間だけのフォルダーです。QGIS を起動し直した後の解析で片付けます。</li>
-          <li>「地域」の右の歯車（詳細設定）で自分のフォルダ（QLAE フォルダ）を選ぶと、消すまでそこに残ります。</li>
-          <li>測量年を持つ取得元（VIRTUAL SHIZUOKA、ラインラント＝プファルツ）は、毎回測量年を確かめて新しい測量があれば取得します。</li>
-          <li>DEM の取得元に「QLAE フォルダ」（ローカルの下）を選ぶと、保存したタイルだけでネットワークを使わずに解析します。下の一覧でどの取得元のタイルを使うかを選び、プレビューに範囲を網目で示します。プレビューは動きません。詳細設定で、選んだときに保存済みの範囲全体へプレビューを合わせるようにもできます（離れた場所のタイルは小さな点になります）。タイルのない部分は空白のままです（専用DEM だけはネットワークで補います）。</li>
-          <li>解析の後、「状態」に使い回したタイルと取得したタイルの数が出ます。</li>
-        </ul>
-      </section>
-
-      <section id="ja-basic">
-        <h2>7. 基本解析</h2>
-        <table>
-          <tr><th>陰影起伏</th><td>光を当てた起伏の陰影。乗算で重ねます。</td></tr>
-          <tr><th>傾斜</th><td>傾斜（度）を 20° から 45° まで 5° ごとに色分けします（もりぞん（MORIZON）原版の傾斜の色区分）。</td></tr>
-          <tr><th>CS立体図</th><td>曲率・傾斜・標高を重ねた地形の表現。凹地（谷）は青、凸地（尾根）は赤みで出ます。傾斜とは排他です（解析管理でどちらか一方を選びます）。</td></tr>
-          <tr><th>等高線</th><td>5 m に平均しならした DEM から、10 m 間隔、20 m・100 m ごとに太く。基盤地図情報の等高線に似せた見た目です。できたレイヤーは最初は非表示です。</td></tr>
-          <tr><th>流域範囲図</th><td>「画面の範囲を使用」のときだけ。谷ごとの流域で、最小 2 ha。GRASS r.watershed（MFD、収束 5）で求めます。GRASS がない・動かないときは、同じ規則でプラグインが numpy で計算します。DEM の穴（水面など）は、流域の計算でだけ周りから埋めます。</td></tr>
-        </table>
-        <ul>
-          <li>解析のチェックは、クリックした選択を QGIS の設定に覚え、次に開いたときもその状態で始まります。</li>
-          <li>結果は解析管理でチェックして見せます。解析のレイヤーはプロジェクトのプラグインのグループに置かれ、窓を閉じても残ります。「解析管理を終了」でプロジェクトから外します（ZIP は残ります）。</li>
-          <li>描く順（上から）：オプショナル1・オプショナル2・オーバーレイ・解析のレイヤー・ベースマップ。</li>
-        </ul>
-      </section>
-
-      <section id="ja-crs">
-        <h2>8. Maps4QGIS で開くときの座標系</h2>
-        <p>GeoPDF とその専用DEM は、プレビューの座標系で作ります。プレビューの座標系は QGIS のメイン地図から取ります（「QGIS メイン地図から中心・座標系・縮尺を取得」）。Maps4QGIS で開く前に、QGIS のプロジェクト（メイン地図）を次の座標系にして、プレビューに取り直してください。</p>
-        <table>
-          <tr><th>日本</th><td>その場所の <b>JGD2011 平面直角座標系</b>（EPSG:6669〜6687）を勧めます。Maps4QGIS の「DEM を自動取得」（国土地理院の標高タイル）は、日本の中の地図ならどの座標系でも使えます（平面直角座標系・JGD2011 緯度経度以外の地図では、DEM を JGD2011 緯度経度で作ります）。</td></tr>
-          <tr><th>日本以外</th><td>その地域の投影座標系（UTM のゾーンや、国の平面座標系）を勧めます。Maps4QGIS は投影座標系で生じる経線収差（回転）を補正します。広い範囲・高緯度の地図による歪みは補正しません。</td></tr>
-          <tr><th>共通</th><td>EPSG コードのある座標系を使ってください。DEM には位置情報と EPSG コードが必要で、GeoPDF と DEM の座標系は一致している必要があります（緯度経度の DEM は例外）。QLAE が作る専用DEM（dem_for_geopdf.tif）は、この条件に合わせてあります。</td></tr>
-        </table>
-        <div class="note">Web メルカトル（EPSG:3857）などのメルカトルは、地図の上の距離が地上より長くなります（日本で約 1.2 倍、北緯 52° で約 1.6 倍）。現地で距離を読む地図には向きません。プレビューがメルカトルのまま GeoPDF や Maps4QGIS を作ろうとすると、QLAE がその場所に合う座標系（日本では平面直角座標系、日本の外では UTM のゾーン）を示して確認します。メルカトルの GeoPDF でも、Maps4QGIS は 3D 表示の大きさを地図の中心の緯度で地上の長さに直します（広い地図の端では少しずれます）。</div>
-      </section>
-
-      <section id="ja-maps">
-        <h2>9. Maps4QGIS の操作</h2>
-        <p>Maps4QGIS は、QLAE に同梱した Avid Maps Extra の QGIS 版です。QLAE がこの PC の中で動かす小さなサーバーから、ブラウザで開きます。地図の変換と保存はブラウザの中で行います。</p>
-        <h3>開き方</h3>
-        <ul>
-          <li><b>解析管理から（案内付き）</b>：右下の「Maps4QGIS」を押すと、今のプレビューから選んだ用紙・解像度で GeoPDF を作り、解析 ZIP と、レイヤーの書き出し先と同じ解析ごとのフォルダーに置いてから、読み込みの案内付きで開きます。</li>
-          <li><b>案内なしで開く</b>：GeoPDF を作らず、案内も出さずに同じ地図を開きます。</li>
-          <li><b>スマホ用 PWA</b>：Avid Maps の紹介ページを開きます（下の「Avid Maps について」）。</li>
-          <li>解析を管理していないときは、右下の「Maps4QGIS」で直接開きます。QGIS の「プラグイン」メニューの「Maps4QGIS（QLAE から起動）」でも、QLAE の窓を開かずに開けます。</li>
-        </ul>
-        <h3>GeoPDF の読み込み（案内付き）</h3>
-        <ol>
-          <li><code>▤</code>（地図管理）を押し、「インポート開始」を押します。</li>
-          <li>解析 ZIP の一覧から <code>geopdf.pdf</code> を選びます。</li>
-          <li>「DEM を指定する」を押し、専用DEM（dem_for_geopdf.tif）を選びます。</li>
-          <li>変換品質を選び、「変換する」を押します。</li>
-        </ol>
-        <p class="muted">選ぶ画面を開くたびに、選ぶファイルが点滅します。関係のない PDF や DEM は「別のファイルを開く」から選べます。DEM がない解析では、2D で取り込むか別の DEM を選べます。</p>
-        <h3>GeoPDF の読み込み（案内なし）</h3>
-        <p>インポートでは解析 ZIP を選ぶことが出来ます。解析 ZIP を選ぶと、GeoPDF と専用DEM（dem_for_geopdf.tif）を読み込みます。個別に書き出したGeoPDFを選択した場合DEMは対応する解析zipを選ぶことで専用DEMを読み込むことが出来ます。</p>
-        <h3>地図画面のボタン</h3>
-        <table>
-          <tr><th><code>▤</code> 地図管理</th><td>GeoPDF の読み込み、保存した地図の一覧、バックアップ。</td></tr>
-          <tr><th><code>⌖</code> GPS 開始 / <code>◎</code> 現在地</th><td>位置の取得を始め、現在地へ移動します（長押しで追従）。</td></tr>
-          <tr><th><code>⚑</code> 現在地フラグ / <code>∿</code> 軌跡記録</th><td>現在地に印を付け、歩いた軌跡を記録します。記録は Field Log から GPX で書き出せます。</td></tr>
-          <tr><th><code>⌗</code> 座標</th><td>座標を表示します。</td></tr>
-          <tr><th><code>☀</code> 消灯防止</th><td>画面が消えないようにします。</td></tr>
-          <tr><th>3D 地形表示</th><td>DEM を指定した地図を 3D で表示します（方位・視線角度を変えられます）。</td></tr>
-          <tr><th>Specs</th><td>仕様と設定。言語（自動・English・日本語）や、バックアップの案内の入切。</td></tr>
-        </table>
-        <div class="note">取り込んだ地図はブラウザに保存されます。最後の案内で、復元用のバックアップを書き出すか、書き出さずに終えるかを選べます。この PC のデスクトップ版と、スマホなどのオンライン版（PWA）は、ブラウザの保存場所が別です。スマホで使うときは、PDF と DEM をスマホかクラウドに移して、そちらで取り込んでください（PDF は上の exports フォルダに、DEM は「レイヤー」で同じフォルダに書き出せます）。</div>
-      </section>
-
-      <section id="ja-avid">
-        <h2>10. Avid Maps について</h2>
-        <ul>
-          <li>Avid Maps は、GeoPDF を取り込んで現地でオフラインで使う地図アプリ（ブラウザで動く PWA）です。タイル地図に頼らず、現場ごとの地図を対象にします。</li>
-          <li>現在提供しているのは <b>Avid Maps Extra</b> だけです。以前の版の提供は終わっています。</li>
-          <li>Maps4QGIS は、Avid Maps Extra の QGIS 版です。</li>
-          <li>Avid Maps Extra は、解析 ZIP の読み込みに対応していません。GeoPDF と専用DEM を別々に選んでください。</li>
-          <li>紹介ページ：<a href="https://avid.mokuren.ne.jp/avidmaps/system_overview.php">https://avid.mokuren.ne.jp/avidmaps/system_overview.php</a></li>
-        </ul>
-      </section>
-
-      <section id="ja-regional">
-        <h2>11. 地域解析</h2>
-        <p>地域解析のある国では、プレビューがその国にある間、「3. 解析」のチェックの下に「地域」が出ます（DEM の取得元を選ぶまで灰色、初期はオン）。基本解析と一緒に実行し、同じ解析 ZIP（<code>regional/</code>）に入ります。レイヤーは最初は非表示で、解析管理の右の列（地域）に並びます。地域解析のない国の対応は、予定もなく、ないとも決めていません。</p>
-
-        <div class="country">
-          <h3>日本</h3>
-          <p>使える DEM 取得元：VIRTUAL SHIZUOKA、国土地理院 DEM1A 1 m、長野県の 0.5 m DEM（砂防課・林務部）、岐阜県のグリッド標高データ。ほかの取得元ではチェックが灰色になります。どちらも試作です。</p>
-          <table>
-            <tr><th>CS Valley（ゲート高・低）</th><td>CS立体図のうち、沢・湧水・窪地など凹んで見える所（CS立体図が青く塗る所）だけを残し、ほかは薄くしたもの。ゲートが高いほど、強い凹みだけを残します。CS立体図とは排他です。</td></tr>
-            <tr><th>沢の成立（MFD）</th><td>谷に集まる水の量（MFD で上から流れ込む面積）を水色で示し、CS Valley の凹みが沢として成り立っているかを読むためのもの。CS Valley の上に置きます。
-              <br><span class="swatch" style="background:#d4f4fb"></span>0.1〜0.5 ha 谷頭・0次谷
-              <br><span class="swatch" style="background:#9de6f5"></span>0.5〜2 ha 沢の始まり
-              <br><span class="swatch" style="background:#5fd3ec"></span>2〜10 ha 沢
-              <br><span class="swatch" style="background:#1fb5dc"></span>10 ha 以上 本流
-              <br>0.1 ha 以下は描きません。段階の分け目は仮置きです。解析の枠の DEM だけで計算するので、枠より上流の面積は数えません。</td></tr>
-          </table>
-          <p class="muted">出典：新しいデータは使いません。解析の DEM（選んだ取得元。上の「4. DEM の設定」の提供・ライセンス）から作ります。</p>
-        </div>
-
-        <div class="country">
-          <h3>オランダ</h3>
-          <p>地図（解析管理の 地域・解析）</p>
-          <table>
-            <tr><th>段彩（NAP 基準）</th><td>PDOK が AHN DTM を見せる色で DEM を色分け（−8〜350 m、49 区分）。乗算で重ねます。新しいデータは使いません。</td></tr>
-            <tr><th>傾斜（範囲階調・試作）</th><td>穴埋めした DEM から作る傾斜。区分の分け目を範囲の傾斜に合わせます（場所ごとに変わるので比べられません）。基本の傾斜とは排他です。</td></tr>
-            <tr><th>地物の高さ（樹木・建物）</th><td>AHN の DSM から地面（穴埋めした DEM）を引いたもの。建物も含みます。</td></tr>
-            <tr><th>BRO 地形分類図</th><td>BRO Geomorfologische kaart 1:50,000。初回だけ全国分（約 213 MB）を取得して残し、解析ごとに範囲の分だけを使います。</td></tr>
-          </table>
-          <p>データ（解析管理の 地域・データ）：DEM（穴埋め）、DSM、ベースマップ用のオルソフォトとカラー赤外オルソフォト（最新の年）。</p>
-          <p class="muted">出典：AHN4 DTM・DSM（Rijkswaterstaat / PDOK、CC0）、BRO Geomorfologische kaart（PDOK、CC0）、オルソフォト（Beeldmateriaal.nl（PDOK）、CC BY 4.0）。国の輪郭：Bestuurlijke Gebieden（Kadaster、CC BY 4.0）。</p>
-        </div>
-      </section>
-
-      <section id="ja-about">
-        <h2>12. このプラグインについて</h2>
-        <ul>
-          <li>このプラグインは DEM の提供者（国土地理院、静岡県、長野県、岐阜県など）が作ったものではなく、提供者の承認や保証はありません。</li>
-          <li>取得したデータと、それから作った図の利用は、各提供者の条件（出典の表示、加工の明示）に従ってください。国土地理院の標高タイルは、<a href="https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html">国土地理院の利用規約</a>と測量法に従ってください。</li>
-          <li>結果は下見のために DEM から計算したもので、現地と違うことがあります。現地で確かめてください。</li>
-          <li>傾斜の色区分と流域の r.watershed の設定（MFD、収束 5）は、林野庁の森林ゾーニング支援ツール もりぞん（MORIZON）原版（Copyright (C) 2021 MIERUNE Inc.）から取っています。もりぞん（MORIZON）原版のコードは使用していません。</li>
-          <li>CS立体図は長野県林業総合センターが考案した地形表現図法です。</li>
-          <li>無保証で提供します。利用の結果について、作者は責任を負いません。</li>
-          <li>ライセンス：GNU General Public License v2 以降。</li>
-        </ul>
-      </section>
-    </div>
-
-    <!-- ===== English ===== -->
-    <div id="content-en">
-
-      <nav>
-        <ol class="toc">
-          <li><a href="#en-purpose">Purpose and use</a></li>
-          <li><a href="#en-preview">Using the preview</a></li>
-          <li><a href="#en-export">The four exports and resolution</a></li>
-          <li><a href="#en-dem">DEM settings and sources</a></li>
-          <li><a href="#en-area">Analysis area</a></li>
-          <li><a href="#en-reuse">Reusing DEMs</a></li>
-          <li><a href="#en-basic">Basic analyses</a></li>
-          <li><a href="#en-crs">CRS for Maps4QGIS</a></li>
-          <li><a href="#en-maps">Using Maps4QGIS</a></li>
-          <li><a href="#en-avid">About Avid Maps</a></li>
-          <li><a href="#en-regional">Regional analyses</a></li>
-          <li><a href="#en-about">About this plugin</a></li>
-        </ol>
-      </nav>
-
-      <section id="en-purpose">
-        <h2>1. Purpose and use</h2>
-        <p>QLAE is for terrain reconnaissance: reading the landform of an area quickly from a DEM before going to the site. The slope classes, catchment size and contour intervals are fixed for reading forest terrain, so that maps of different areas can be compared, and checked in the field, on the same terms.</p>
-        <div class="points">
-          <div class="point"><b>Made on an A-series sheet</b>The preview is an A-series sheet. The analysis and the exports follow its frame.</div>
-          <div class="point"><b>One analysis, one ZIP</b>Each analysis is saved as a ZIP in the folder of the QGIS project file, to be loaded again and exported in another form later.</div>
-          <div class="point"><b>Exported for the task</b>A GeoPDF for the field, an image for documents, layers kept in QGIS, a print layout as a temporary record.</div>
-        </div>
-        <h3>Basic steps</h3>
-        <ol>
-          <li>Save the QGIS project (analyses are saved in the folder of the project file).</li>
-          <li>Open the plugin's window and move the preview on the left to the place to analyse.</li>
-          <li>In "1. Area", choose a polygon layer or "Use preview map extent".</li>
-          <li>In "2. DEM", choose a source.</li>
-          <li>In "3. Analysis", tick the maps to make (the ticks are remembered for the next opening).</li>
-          <li>Enter an analysis name (blank: the run time) and click "Run" in "4. Run".</li>
-          <li>When it is done, the right side becomes "Analysis management": choose the layers to show, and export.</li>
-        </ol>
-        <div class="note">A name already in use cannot be run (analyses are never overwritten). Saved analyses can be loaded from the "Results" list.</div>
-      </section>
-
-      <section id="en-preview">
-        <h2>2. Using the preview</h2>
-        <table>
-          <tr><th>Pan and zoom</th><td>Drag to pan, wheel to zoom ("Map navigation (1)"). Zooming out stops where the whole earth fills the sheet's width or height.</td></tr>
-          <tr><th>Centre snap</th><td>Within 45 px of the preview's centre a red cross follows the mouse, and within 15 px it snaps to the centre. The wheel then zooms about the centre, so the sheet's centre stays in place.</td></tr>
-          <tr><th>Select polygon (2)</th><td>Selects the polygons of the analysis area: click to select, drag to select a range, Shift adds, Ctrl selects or deselects. "Clear polygon selection" clears it.</td></tr>
-          <tr><th>With QGIS</th><td>The first view follows the QGIS main map; then the preview moves on its own. Buttons get the centre, CRS and scale from the main map again, and set the main map to the preview's centre and scale.</td></tr>
-          <tr><th>Paper</th><td>A5 to A0, portrait or landscape. Changing the paper changes the paper scale; the GeoPDF and the image use the chosen size.</td></tr>
-          <tr><th>Base map and overlay</th><td>Chosen below the preview from the project's layers, drawn with their QGIS styles. The base map is under the analysis, the overlay above it.</td></tr>
-          <tr><th>Top of the window</th><td>"country - region: latitude, longitude": the country and region of the chosen DEM source (for a local DEM or the global source, the country at the preview centre from QGIS's world map), and the preview centre (WGS84).</td></tr>
-        </table>
-      </section>
-
-      <section id="en-export">
-        <h2>3. The four exports and resolution</h2>
-        <p>Exports are in analysis management. The GeoPDF, the image and the print layout draw exactly what the preview shows; the layers export writes all the layers of the analysis, whatever the preview shows.</p>
-        <table>
-          <tr><th>GeoPDF</th><td>For field surveys, opened in a field map app that reads GeoPDF. Made in the background; each layer is kept as a GeoPDF layer. You choose where to save it. The same GeoPDF is also put in the analysis ZIP with its dedicated DEM (a DEM in the GeoPDF's CRS covering the whole sheet; the ZIP holds the last one exported).</td></tr>
-          <tr><th>Image</th><td>For documents outside QGIS: PNG, JPEG or TIFF with a world file, at the paper size. The button names its format; the button at its right switches the format.</td></tr>
-          <tr><th>Layers</th><td>Survey information kept in QGIS. The analysis layers are written with their styles (.qml) to a folder for each analysis, made in the folder of the project file, and added as ordinary layers in a group. A record of the print layout (<code>qlae_layout.json</code>) is written too: right-click the group in the layer panel and choose "Make print layout" to make the layout without the plugin's window. The dedicated DEM (<code>dem_for_geopdf.tif</code>) and a GeoPDF made by Maps4QGIS are written to the same folder (not added as layers).</td></tr>
-          <tr><th>Print layout</th><td>A temporary record: one layout named "Quick Landscape Analysis Explorer", replaced by each new one.</td></tr>
-        </table>
-        <h3>Resolution</h3>
-        <ul>
-          <li>The GeoPDF and the image each have a resolution: 96, 150, 200, 300, 600 dpi and "Custom..." (1 to 3000 dpi). Defaults: GeoPDF 300 dpi, image 200 dpi. The GeoPDF's resolution is that of its image parts (hillshade, base map, ...).</li>
-          <li>"*" in the lists marks the guideline processing limit: for each paper, the finest resolution (in 50 dpi steps) whose image stays within 60 million pixels. Above it, the export asks whether to export as it is or at the limit.</li>
-          <li>When one image would go over about 2 GB, the notice is stronger: a PC without enough memory may fail to export it.</li>
-          <li>The print layout follows the layout's own export resolution in QGIS (300 dpi unless changed).</li>
-        </ul>
-      </section>
-
-      <section id="en-dem">
-        <h2>4. DEM settings and sources</h2>
-        <p>Choose a source in the "2. DEM" list. It is grouped by region, and only the sources whose region the preview touches are listed. When the preview leaves the chosen source's region, the choice is cleared and not brought back on return. A source this QGIS cannot read (LINZ with a GDAL without LERC) stays listed, greyed; its tooltip says why.</p>
-        <table class="grid">
-          <tr><th>Source</th><th>Cell</th><th>Provider / licence</th></tr>
-          <tr><td>Local DEM file</td><td>the file's</td><td>—</td></tr>
-          <tr><td>QLAE folder (Local)</td><td>the kept source's</td><td>as the kept source (see 6. Reusing DEMs)</td></tr>
-          <tr><td>GSI elevation tiles: best available, DEM1A 1 m, DEM5A 5 m, DEM10B 10 m</td><td>1–10 m</td><td>Geospatial Information Authority of Japan (国土地理院標高タイル)</td></tr>
-          <tr><td>VIRTUAL SHIZUOKA LP/Grid 0.5 m DTM (Shizuoka)</td><td>0.5 m</td><td>Shizuoka Prefecture, CC BY 4.0</td></tr>
-          <tr><td>Nagano Sabo R3-4 0.5 m DEM / Nagano Rinmu 0.5 m DEM (Nagano)</td><td>0.5 m</td><td>Nagano Prefecture (see the dataset pages on G空間情報センター)</td></tr>
-          <tr><td>Gifu published elevation grids</td><td>varies by sheet (0.5–5 m)</td><td>Gifu Prefecture; <a href="https://gis-gifu.jp/gifu/Agreement?IsPost=False&amp;MapId=7&amp;RequestPage=%2Fgifu%2FMap%3Fmid%3D7">map terms</a> require attribution and non-commercial use; survey approval may apply</td></tr>
-          <tr><td>AHN4 DTM (Netherlands)</td><td>0.5 m</td><td>Rijkswaterstaat / PDOK, CC0</td></tr>
-          <tr><td>IGN LiDAR HD MNT (France)</td><td>0.5 m</td><td>IGN, Licence Ouverte / Open Licence (Etalab 2.0)</td></tr>
-          <tr><td>Rhineland-Palatinate DGM1 (Germany)</td><td>1 m</td><td>©GeoBasis-DE / LVermGeoRP (year obtained), dl-de/by-2-0</td></tr>
-          <tr><td>Bavaria DGM1 (Germany)</td><td>1 m</td><td>Bayerische Vermessungsverwaltung, CC BY 4.0</td></tr>
-          <tr><td>LINZ DEM (New Zealand; needs GDAL with LERC)</td><td>1 m</td><td>Toitū Te Whenua LINZ and the survey licensors, CC BY 4.0</td></tr>
-          <tr><td>AWS Terrain Tiles (Mapzen Terrarium), zoom 12–14 (global)</td><td>varies by region</td><td>Mapzen / AWS Open Data and their data sources</td></tr>
-        </table>
-        <ul>
-          <li>VIRTUAL SHIZUOKA and Rhineland-Palatinate fill gaps in a tile's newest survey from older surveys; the survey years used are shown on the print layout.</li>
-          <li>The preview combines the coverage guides in view for Shizuoka, Nagano, Gifu, France, Germany, New Zealand and the Netherlands as a mesh, whichever source is chosen. Choosing a regional source adds a dashed outline of its region (a local DEM or the QLAE folder shows where its data are). The mesh marks published tiles, and a tile can hold heights in only part of it; kept tiles are shown where they hold heights (worked out once in the background). Shizuoka uses the whole-prefecture outline as a guide; coastal cells may be missing. Gifu's mesh marks linked grid ZIPs; some ZIPs contain no usable grid.</li>
-          <li>Gifu data require acceptance of the map terms before analysis. Published grid ZIPs do not cover the whole prefecture. Fixed-width LEM and coordinate CSV/TXT grids are converted to GeoTIFF. Where a sheet holds several surveys, the finest and newest is used and cells it leaves empty (river margins, for example) are filled from the sheet's coarser LEM grids (for example 2013 1 m data around a 2019 0.5 m survey).</li>
-          <li>Choosing "Local DEM file" opens the file chooser at once. "…" chooses another file; the button at its right fits the preview to the local DEM again.</li>
-          <li>A DEM without a position (CAD DXF or DWG, a raster without georeferencing or CRS) opens a conversion window when chosen. With the coordinate system, X/Y swap and units chosen, the file's coordinates are taken as values of that system; the result is compared with a downloaded DEM, and the Status section shows how well they agree (a reference feature).</li>
-        </ul>
-      </section>
-
-      <section id="en-area">
-        <h2>5. Analysis area</h2>
-        <table>
-          <tr><th>Polygon layer</th><td>The selected polygons, or (with "Use selected polygon features only" off) the polygons in the preview, cut to the preview. Many polygons are combined in the analysis; broken ones are repaired first.</td></tr>
-          <tr><th>Use preview map extent</th><td>The preview's extent as it is. The catchment map can be chosen only with it.</td></tr>
-          <tr><th>Output frame</th><td>Every result uses one A-series frame around the area; DEM outside the frame may be used to compute edge values correctly.</td></tr>
-          <tr><th>With catchments</th><td>The DEM is fetched three times wider and higher than the frame. Catchments and contours are computed on that area; hillshade, slope and the CS Map on the frame with a margin of 96 cells; all are cut to the frame.</td></tr>
-        </table>
-        <div class="note">Before an analysis the plugin estimates the DEM and the memory it takes. It asks first from about 40 km² of a 0.5 m DEM, and warns more strongly when it would not fit in the PC's free memory. While it runs, a memory meter is shown at the right of the Status heading.</div>
-      </section>
-
-      <section id="en-reuse">
-        <h2>6. Reusing DEMs</h2>
-        <ul>
-          <li>Fetched DEM tiles are kept, and an analysis of the same place fetches only the missing ones. Kept: VIRTUAL SHIZUOKA, the two Nagano DEMs, Gifu grids, Rhineland-Palatinate and Bavaria DGM1, GSI elevation tiles, AWS Terrain Tiles, and AHN4 and IGN LiDAR HD (in chunks on a fixed grid). LINZ is not kept.</li>
-          <li>By default they are kept for the QGIS run in a folder made in the folder of the project file, removed by an analysis after QGIS is started again.</li>
-          <li>In the advanced settings (the gear at the right of Region), a folder of your own (the QLAE folder) keeps them until you remove them.</li>
-          <li>Sources with survey years (VIRTUAL SHIZUOKA, Rhineland-Palatinate) check the years every time and fetch a newer survey.</li>
-          <li>With "QLAE folder" (under Local) as the DEM source, an analysis uses only the kept tiles, without the network. A second list chooses whose tiles, and the preview shows their area with a mesh. The preview stays where it is; an option in the advanced settings fits it to all the kept tiles when they are chosen (tiles far apart then show as small specks). Parts without tiles are left blank (only the dedicated DEM fills its gaps from the network).</li>
-          <li>After an analysis, the Status section tells how many tiles were reused and downloaded.</li>
-        </ul>
-      </section>
-
-      <section id="en-basic">
-        <h2>7. Basic analyses</h2>
-        <table>
-          <tr><th>Hillshade</th><td>The relief lit from one side, drawn multiplied.</td></tr>
-          <tr><th>Slope</th><td>Slope in degrees, in 5° classes from 20° to 45° (the slope colour classes of the original MORIZON).</td></tr>
-          <tr><th>CS Map</th><td>Curvature, slope and elevation combined: hollows (valleys) blue, ridges reddish. Exclusive with the slope (analysis management ticks one of the two).</td></tr>
-          <tr><th>Contours</th><td>Every 10 m, thicker every 20 m and 100 m, from a DEM averaged to 5 m and smoothed, styled like the GSI basic-map contours. The layer is hidden at first.</td></tr>
-          <tr><th>Catchment map</th><td>With "Use preview map extent" only. Catchments by valley, smallest 2 ha, by GRASS r.watershed (MFD, convergence 5); where GRASS is missing or does not run, the plugin computes them with numpy after the same rules. Gaps in the DEM (water surfaces) are filled from around them for the catchments only.</td></tr>
-        </table>
-        <ul>
-          <li>The analysis ticks you click are kept in the QGIS settings, so the window opens with them next time.</li>
-          <li>Results are shown with ticks in analysis management. The analysis layers are placed in the plugin's group in the project and stay when the window closes. "Finish analysis management" removes them from the project (the ZIP stays).</li>
-          <li>Drawing order, top first: optional 1, optional 2, overlay, analysis layers, base map.</li>
-        </ul>
-      </section>
-
-      <section id="en-crs">
-        <h2>8. CRS for Maps4QGIS</h2>
-        <p>The GeoPDF and its dedicated DEM are made in the preview's CRS, which comes from the QGIS main map ("Get the centre, CRS and scale from the QGIS main map"). Before opening Maps4QGIS, set the QGIS project (main map) to the CRS below and get it into the preview again.</p>
-        <table>
-          <tr><th>Japan</th><td>The place's <b>JGD2011 Japan Plane Rectangular CS</b> (EPSG:6669–6687) is recommended. Maps4QGIS's "Fetch DEM automatically" (GSI elevation tiles) works for maps in Japan in any CRS (for maps in a CRS other than a plane rectangular CS or JGD2011 latitude/longitude, the DEM is made in JGD2011 latitude/longitude).</td></tr>
-          <tr><th>Elsewhere</th><td>The region's projected CRS (a UTM zone or the national grid) is recommended. Maps4QGIS corrects the rotation (meridian convergence) of projected CRSs; it does not correct the distortion of wide or high-latitude maps.</td></tr>
-          <tr><th>Always</th><td>Use a CRS with an EPSG code. The DEM needs its position and an EPSG code, and the GeoPDF and the DEM must be in the same CRS (a latitude/longitude DEM is the exception). The dedicated DEM QLAE makes (<code>dem_for_geopdf.tif</code>) meets these conditions.</td></tr>
-        </table>
-        <div class="note">In Mercator, such as Web Mercator (EPSG:3857), distances on the map are longer than on the ground (about 1.2 times in Japan, 1.6 times at 52° north), so it does not suit a map for reading distances in the field. When the preview is in Mercator, QLAE suggests a CRS for the place (a plane rectangular CS in Japan, a UTM zone elsewhere) before it makes a GeoPDF or opens Maps4QGIS. For a Mercator GeoPDF, Maps4QGIS still scales the 3D view to ground lengths at the map's centre latitude (wide maps are slightly off at their edges).</div>
-      </section>
-
-      <section id="en-maps">
-        <h2>9. Using Maps4QGIS</h2>
-        <p>Maps4QGIS is the QGIS version of Avid Maps Extra, bundled with QLAE. It opens in the browser from a small server QLAE runs on this PC; maps are converted and saved in the browser.</p>
-        <h3>Opening it</h3>
-        <ul>
-          <li><b>From analysis management (guided)</b>: "Maps4QGIS" at the bottom right makes a GeoPDF of the current preview with the chosen paper and resolution, puts it in the analysis ZIP and in the same folder for each analysis that layers are exported to, and opens the map with an import guide.</li>
-          <li><b>Open without guide</b>: opens the same map without making a GeoPDF or showing the guide.</li>
-          <li><b>Mobile PWA</b>: opens the Avid Maps overview page (see About Avid Maps).</li>
-          <li>When no analysis is being managed, "Maps4QGIS" at the bottom right opens it directly; "Maps4QGIS from QLAE" in the QGIS Plugins menu opens it without the QLAE window.</li>
-        </ul>
-        <h3>Importing the GeoPDF (guided)</h3>
-        <ol>
-          <li>Click <code>▤</code> (Map Library), then "Start import".</li>
-          <li>Select <code>geopdf.pdf</code> from the analysis ZIP list.</li>
-          <li>Click "Choose a DEM" and select the dedicated DEM (<code>dem_for_geopdf.tif</code>).</li>
-          <li>Choose the conversion quality and click "Convert".</li>
-        </ol>
-        <p class="muted">The file to choose blinks when each picker opens. Other PDFs or DEMs can be chosen with "Open another file". For an analysis without a DEM, import the GeoPDF in 2D or choose another DEM.</p>
-        <h3>Importing the GeoPDF (without the guide)</h3>
-        <p>An analysis ZIP can be chosen in the import. Choosing an analysis ZIP loads the GeoPDF and its dedicated DEM (<code>dem_for_geopdf.tif</code>). When a separately exported GeoPDF is chosen, its dedicated DEM can be loaded by choosing the matching analysis ZIP as the DEM.</p>
-        <h3>Map buttons</h3>
-        <table>
-          <tr><th><code>▤</code> Map Library</th><td>GeoPDF import, stored maps, backup.</td></tr>
-          <tr><th><code>⌖</code> Start GPS / <code>◎</code> Location</th><td>Starts positioning and moves to your location (long press to follow).</td></tr>
-          <tr><th><code>⚑</code> Flag / <code>∿</code> Track</th><td>Marks your location and records your track; the Field Log exports them as GPX.</td></tr>
-          <tr><th><code>⌗</code> Coordinates</th><td>Shows the coordinates.</td></tr>
-          <tr><th><code>☀</code> Keep awake</th><td>Keeps the screen on.</td></tr>
-          <tr><th>3D terrain</th><td>Shows a map with a DEM in 3D (heading and view angle can be changed).</td></tr>
-          <tr><th>Specs</th><td>Specifications and settings: language (Auto, English, Japanese) and backup reminders on or off.</td></tr>
-        </table>
-        <div class="note">Imported maps are saved in the browser. The final guide lets you export a backup for recovery or finish without one. The desktop app on this PC and the online (PWA) version on a phone have separate browser storage: to use the map on a phone, move the PDF and the DEM to the phone or your cloud storage and import them there (the PDF is in the exports folder above; "Layers" writes the DEM to the same folder).</div>
-      </section>
-
-      <section id="en-avid">
-        <h2>10. About Avid Maps</h2>
-        <ul>
-          <li>Avid Maps is a field map app (a PWA running in the browser) that imports GeoPDFs for offline use on site. It is for site-specific maps, not tile maps.</li>
-          <li>Only <b>Avid Maps Extra</b> is provided now; the earlier version is no longer provided.</li>
-          <li>Maps4QGIS is the QGIS version of Avid Maps Extra.</li>
-          <li>Avid Maps Extra does not read analysis ZIPs. Choose the GeoPDF and its dedicated DEM separately.</li>
-          <li>Overview page: <a href="https://avid.mokuren.ne.jp/avidmaps/system_overview.php">https://avid.mokuren.ne.jp/avidmaps/system_overview.php</a></li>
-        </ul>
-      </section>
-
-      <section id="en-regional">
-        <h2>11. Regional analyses</h2>
-        <p>Where a country has one, a "Regional" check appears under the checks of "3. Analysis" while the preview is in that country (greyed until a DEM source is chosen; on by default). It runs with the basic analysis and is kept in the same analysis ZIP (<code>regional/</code>). Its layers are off at first and listed in the right-hand column (Regional) of analysis management. For countries without one, future support is neither scheduled nor ruled out.</p>
-
-        <div class="country">
-          <h3>Japan</h3>
-          <p>For these DEM sources: VIRTUAL SHIZUOKA, GSI DEM1A 1 m, the Nagano 0.5 m DEMs (Sabo, Rinmu), and Gifu elevation grids; with another source the check is greyed. Both are prototypes.</p>
-          <table>
-            <tr><th>CS Valley (Gate High, Low)</th><td>The CS Map with only what it colours as hollows kept (streams, springs, hollows: what the CS Map draws blue), the rest faint. The higher the gate, the stronger a hollow must be to stay. Exclusive with each other and with the CS Map.</td></tr>
-            <tr><th>Valley flow (MFD)</th><td>How much water gathers along the valleys (the area draining from above by MFD flow), in light blue, to read which hollows of the CS Valley have become streams. Drawn above the CS Valley.
-              <br><span class="swatch" style="background:#d4f4fb"></span>0.1–0.5 ha valley head / hollow
-              <br><span class="swatch" style="background:#9de6f5"></span>0.5–2 ha channel start
-              <br><span class="swatch" style="background:#5fd3ec"></span>2–10 ha stream
-              <br><span class="swatch" style="background:#1fb5dc"></span>over 10 ha main stream
-              <br>Up to 0.1 ha is not drawn. The stages are provisional. Computed on the analysis frame's DEM only: the area above the frame is not counted.</td></tr>
-          </table>
-          <p class="muted">Source: no new data; made from the analysis DEM (the chosen source; see its provider and licence in 4. DEM settings).</p>
-        </div>
-
-        <div class="country">
-          <h3>The Netherlands</h3>
-          <p>Maps (Regional, Analysis in analysis management)</p>
-          <table>
-            <tr><th>NAP colouring</th><td>The DEM coloured as PDOK shows the AHN DTM (−8 to 350 m, 49 classes), drawn multiplied. No new data.</td></tr>
-            <tr><th>Slope (local scale, prototype)</th><td>The slope from the DEM with its holes filled, its class breaks fitted to the area (they change from place to place, so they cannot be compared). Exclusive with the basic slope.</td></tr>
-            <tr><th>Object height (trees and buildings)</th><td>AHN's DSM less the ground (the DEM with its holes filled); buildings included.</td></tr>
-            <tr><th>Geomorphology</th><td>BRO Geomorfologische kaart 1:50,000. The whole country's map (about 213 MB) is fetched the first time and kept; each analysis keeps only its area.</td></tr>
-          </table>
-          <p>Data (Regional, Data in analysis management): DEM (holes filled), DSM, and the newest orthophoto and colour-infrared orthophoto for the base map.</p>
-          <p class="muted">Sources: AHN4 DTM and DSM (Rijkswaterstaat / PDOK, CC0), BRO Geomorfologische kaart (PDOK, CC0), orthophotos (Beeldmateriaal.nl (PDOK), CC BY 4.0). Country outline: Bestuurlijke Gebieden (Kadaster, CC BY 4.0).</p>
-        </div>
-      </section>
-
-      <section id="en-about">
-        <h2>12. About this plugin</h2>
-        <ul>
-          <li>This plugin was not made by the providers of the DEM data (such as the Geospatial Information Authority of Japan, Shizuoka Prefecture, Nagano Prefecture or Gifu Prefecture), and is not endorsed or guaranteed by them.</li>
-          <li>Use of the fetched data and of the maps made from it must follow each provider's terms: show the source, and note any processing. For GSI elevation tiles, follow the <a href="https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html">GSI terms of use</a> and the Survey Act of Japan.</li>
-          <li>The results are computed from DEMs for reconnaissance and can differ from the actual site. Check them in the field.</li>
-          <li>The slope colour classes and the r.watershed settings for catchments (MFD, convergence 5) are taken from the original MORIZON, the forest zoning support tool of the Forestry Agency of Japan (Copyright (C) 2021 MIERUNE Inc.); no code of the original MORIZON is used.</li>
-          <li>CS立体図 (CS Map) is a terrain visualization method proposed by Nagano Prefecture Forestry Research Center.</li>
-          <li>The plugin is provided without warranty; the author takes no responsibility for any result of its use.</li>
-          <li>License: GNU General Public License v2 or later.</li>
-        </ul>
-      </section>
-    </div>
-  </main>
-
-  <script>
+<main>
+<header>
+<div class="header-text">
+<h1>Quick Landscape Analysis Explorer</h1>
+<p class="muted" data-ja="">Quick Landscape Analysis Explorer（QLAE）は、DEM から地形の図（陰影起伏・傾斜・CS立体図・等高線・流域範囲図）を作り、現地への持ち出しや資料に合わせた形で書き出す QGIS プラグインです。</p>
+<p class="muted" data-en="">Quick Landscape Analysis Explorer (QLAE) is a QGIS plugin that makes terrain maps (hillshade, slope, CS Map, contours, catchments) from a DEM and exports them in the form each task needs, for the field or for documents.</p>
+</div>
+<button class="lang-btn" onclick="toggleLang()">日本語 / English</button>
+</header>
+<!-- ===== 日本語 ===== -->
+<div id="content-ja">
+<nav aria-label="目次">
+<h2>このマニュアルの使い方</h2>
+<p>初めて使う場合は1章から進めます。操作を調べる場合は目的の章を開いてください。取得元ごとの出典・条件は3章と10章、共通の注意は12章にあります。</p>
+<ol class="toc">
+<li><a href="#ja-purpose">はじめて地形図を作る</a>
+</li>
+<li><a href="#ja-preview">場所・範囲・紙面を決める</a>
+</li>
+<li><a href="#ja-dem">DEMを選ぶ・出典と利用条件を確かめる</a>
+</li>
+<li><a href="#ja-basic">作る図を選んで解析する</a>
+</li>
+<li><a href="#ja-manage">できた地図を見る・表示を整える</a>
+</li>
+<li><a href="#ja-export">用途に合わせて書き出す</a>
+</li>
+<li><a href="#ja-saved">保存した解析をもう一度使う</a>
+</li>
+<li><a href="#ja-maps">Maps4QGIS・スマホで使う</a>
+</li>
+<li><a href="#ja-reuse">DEMを保存して再利用する</a>
+</li>
+<li><a href="#ja-regional">地域の追加解析・公開データを使う</a>
+</li>
+<li><a href="#ja-trouble">困ったときに確認する</a>
+</li>
+<li><a href="#ja-about">出典・権利・利用上の注意</a>
+</li>
+</ol>
+</nav>
+<section id="ja-purpose">
+<h2>1. はじめて地形図を作る <a class="shot-link" href="images/manual/results-ja.jpg" data-credits="ja-screen-credits" data-caption="解析管理：フランスの実データの傾斜・沢の成立・CS Valley（ゲート高）">画面例</a></h2>
+<p class="lead">まずは、ひとつの場所の地形図を作り、画像で保存してみます。以下の手順を上から進めてください。すでに解析済みなら、保存した解析を開くから再開できます。</p>
+<ol class="steps">
+<li>
+<h3>QGISプロジェクトを保存し、QLAEを開く</h3>
+<p>QGISで対象の場所を表示し、プロジェクトを保存します。「プラグイン」メニューの「Quick Landscape Analysis Explorer」から「Quick Landscape Analysis Explorer（地形予察）」を開きます。ツールバーのアイコンからも開けます。左に地図プレビュー、右に設定欄が表示されます。英語表示のときは下端の「Language: English」で日本語に切り替えます。</p>
+</li>
+<li>
+<h3>解析したい場所を紙面に収める</h3>
+<p>ここではポリゴンを用意せずに作ります。「1. 範囲」で「画面の範囲を使用」を選び、左のプレビューをドラッグ・ホイールで調整します。用紙サイズ、縦横、紙面縮尺を決め、対象と周辺が紙面に入ることを確認します。中央の枠は配置の目安で、解析範囲はプレビュー全体です。範囲と紙面を詳しく調整する。</p>
+</li>
+<li>
+<h3>標高データ（DEM）を選ぶ</h3>
+<p>「2. DEM」の「取得元」を開き、対象地域で使える取得元を選びます。手元のデータなら「ローカルDEMファイル」を選び、フォルダを指定してから「ファイル」の一覧でDEMを選びます。ローカルDEMを選ぶとプレビューがその範囲に移るため、紙面の位置と縮尺をもう一度調整します。提供データなら、取得範囲・出典・利用条件を確認します。</p>
+</li>
+<li>
+<h3>作る図を選ぶ</h3>
+<p>「3. 解析」で、最初の例として「陰影起伏」「傾斜」にチェックを入れます。ほかの図と「地域」のチェックはこの例では外します。チェックは以前の操作を覚えているので、実行前に見直してください。CS立体図なども作る場合は、図の選び方を参照してください。</p>
+</li>
+<li>
+<h3>解析名を付けて実行する</h3>
+<p>解析名を入力し、「4. 実行」の「実行」を押します。空欄なら実行時刻が名前になります。使用済みの名前では実行できないので、別名にします。取得元の利用条件やメモリ確認が表示されたときは、内容を確認してから進めます。進み具合は「状態」に表示され、実行ボタンは「中止」に変わります。</p>
+</li>
+<li>
+<h3>結果の表示を確かめる</h3>
+<p>完了すると解析がZIPに保存され、右側が「解析管理」に変わります。表示したい図にチェックを入れ、プレビューを確認します。この画面ではプレビューを移動・拡大縮小できません。周辺を見るときはQGISのメイン地図を使います。表示の整え方。</p>
+</li>
+<li>
+<h3>画像として保存する</h3>
+<p>最初の例では、左下「エクスポート」の画像形式をPNGにし、画像解像度を選びます。「画像出力：PNG」を押し、保存先を指定します。保存した画像を開いて図を確認します。GeoPDF、QGISレイヤー、印刷用に使う場合は用途ごとの書き出し手順へ進んでください。</p>
+</li>
+</ol>
+<p>QLAE は地形の下見（踏査の前に、ある範囲の地形を DEM から素早く読むこと）のためのプラグインです。傾斜の区分・流域の大きさ・等高線の間隔は、森林の地形を読む目的で固定しています。別の範囲の図どうしを同じ条件で比べ、現地でも同じ見方で確かめられるようにするためです。</p>
+<div class="points">
+<div class="point"><b>A判の紙面で作る</b>プレビューは A 判の紙面です。解析も書き出しも、この紙面の枠に合わせます。</div>
+<div class="point"><b>1つの解析を1つの ZIP に</b>プロジェクトの保存先に作られる <code>quick_landscape_analysis/analyses/</code> にZIPを保存します。後から読み込み直し、別の形で書き出せます。</div>
+<div class="point"><b>用途に合わせて書き出す</b>現地用の GeoPDF、資料用の画像、QGIS に残すレイヤー、一時的な記録の印刷レイアウト。</div>
+</div>
+<div class="note">同じ解析名では実行できません（解析は上書きしません）。保存した解析は「解析結果」の一覧から読み込めます。</div>
+</section>
+<section id="ja-preview">
+<h2>2. 場所・範囲・紙面を決める</h2>
+<ol class="steps">
+<li>
+<h3>画面全体を解析する</h3>
+<p>「1. 範囲」で「画面の範囲を使用」を選びます。「地図操作（1）」で場所を動かし、用紙サイズと縦横を選びます。「紙面縮尺」は一覧から選べます。中央3/5の枠は対象と周辺の配置を考える目安です。</p>
+</li>
+<li>
+<h3>ポリゴンの範囲だけを解析する</h3>
+<p>QGISにポリゴンレイヤーを読み込み、「1. 範囲」で「ポリゴンレイヤー」と対象レイヤーを選びます。「選択したポリゴン地物のみを使用」がオンなら、「ポリゴン選択（2）」で対象を選びます。オフにすると選択は解除され、プレビューに入るポリゴンを使います。流域範囲図を作りたいときは、画面の範囲へ切り替えます。</p>
+</li>
+<li>
+<h3>実行前に紙面を確認する</h3>
+<p>対象が紙面の中に入り、必要な周辺地形も見えていることを確かめます。現地用のGeoPDFや3D表示に使う場合は、ここで座標系も確認してください。解析管理に入ると範囲と向きは固定されます。</p>
+</li>
+</ol>
+<h3>プレビューの各操作</h3>
+<table>
+<tr><th>移動・拡大縮小</th><td>ドラッグで移動、ホイールで拡大縮小（「地図操作（1）」）。縮小は、地球全体が紙面の幅か高さに収まる所までです。</td>
+</tr>
+<tr><th>中心スナップ</th><td>「ポリゴンレイヤー」で範囲を指定し、「地図操作（1）」を使うときの操作です（ドラッグ中・ポリゴン選択中を除く）。プレビューの中心から 45 px 以内では赤い十字がマウスに付き、15 px 以内で中心に吸い付きます。その状態のホイールは中心を基準に拡大縮小するので、紙面の中心が動きません。</td>
+</tr>
+<tr><th>ポリゴン選択（2）</th><td>解析範囲のポリゴンを選びます。クリックで選択、ドラッグで範囲選択、Shift で追加、Ctrl で選択または解除。「ポリゴン選択を解除」で外します。</td>
+</tr>
+<tr><th>QGIS との受け渡し</th><td>最初の表示は QGIS のメイン地図に合わせます。その後はプレビューだけで動かせます。ボタンで、メイン地図から中心・座標系・縮尺を取り直すことと、メイン地図をプレビューの中心と縮尺に合わせることができます。</td>
+</tr>
+<tr><th>用紙</th><td>A5〜A0 と縦・横を選べます。用紙を変えると紙面縮尺が変わります。GeoPDF と画像も、選んだ用紙の大きさで書き出します。</td>
+</tr>
+<tr><th>ベースマップ・オーバーレイ</th><td>プレビューの下で、プロジェクトのレイヤーから選びます。QGIS のスタイルのまま描きます。ベースマップは解析の下、オーバーレイは解析の上です。</td>
+</tr>
+<tr><th>窓の上の表示</th><td>「国 - 地域：緯度, 経度」。選んだ DEM 取得元の国・地域（ローカル DEM や全世界の取得元では、QGIS の世界地図による中心の国）と、プレビューの中心（WGS84）です。</td>
+</tr>
+</table>
+<section id="ja-area">
+<h3>範囲の扱いと計算時の注意</h3>
+<table>
+<tr><th>ポリゴンレイヤー</th><td>選んだポリゴン、または（「選択したポリゴン地物のみを使用」を外すと）プレビューに入るポリゴンを、プレビューで切って使います。多くのポリゴンは解析の中でまとめ、壊れたポリゴンは先に直します。</td>
+</tr>
+<tr><th>画面の範囲を使用</th><td>プレビューの範囲をそのまま使います。流域範囲図はこのときだけ選べます。</td>
+</tr>
+<tr><th>出力の枠</th><td>どの図も、範囲を囲む A 判の枠1つに合わせます。枠の外の DEM も、縁の値を正しく計算するために使うことがあります。</td>
+</tr>
+<tr><th>流域範囲図のとき</th><td>DEM を枠の 3 倍の幅・高さで取得します。流域と等高線はその範囲で、陰影起伏・傾斜・CS立体図は枠の周り 96 セルで計算し、枠で切ります。</td>
+</tr>
+</table>
+<div class="note">解析の前に、読む DEM の大きさと使うメモリを見積もります。0.5 m の DEM で約 40 km² から確認を求め、PC の空きメモリに収まらないときはより強く注意します。実行中は「状態」の見出しの右にメモリの使用量が出ます。</div>
+</section>
+</section>
+<section id="ja-dem">
+<h2>3. DEMを選ぶ・出典と利用条件を確かめる</h2>
+<p>DEMは地面の標高を持つデータです。まず「提供データを取得する」か「手元のDEMを使う」かを決めます。</p>
+<ol class="steps">
+<li>
+<h3>提供データを取得する</h3>
+<p>プレビューを対象地域に合わせ、「2. DEM」の「取得元」から選びます。下の表で解像度・出典・利用条件を確認してください。網目は取得範囲の目安です。選択後に場所を動かしたときは、取得元が選ばれたままか確認してから実行します。</p>
+</li>
+<li>
+<h3>手元のDEMを使う</h3>
+<p>「ローカルDEMファイル」を選び、DEMの入ったフォルダを指定します。「ファイル」の一覧から使うファイルを選び、読み込み完了の表示とプレビューの位置を確かめます。「…」はフォルダの選び直し、その右のボタンはDEMの範囲への戻しです。傾斜などの1バンドラスターと自動で区別できないため、標高データであることを自分で確認してください。</p>
+</li>
+<li>
+<h3>保存した取得データを使う</h3>
+<p>すでにQLAEフォルダにタイルを保存してある場合は「QLAEフォルダ」を選びます。初めて設定する場合はDEMを保存して再利用するへ進んでください。</p>
+</li>
+</ol>
+<h3>取得元の表示と選択が変わるとき</h3>
+<p>「2. DEM」の一覧から取得元を選びます。一覧は地域ごとにまとまっていて、プレビューが掛かる地域の取得元だけが出ます。プレビューが選んだ取得元の地域から出ると選択は外れ、戻っても元には戻りません。提供範囲の判定では、対応する取得元のタイル範囲も確認します。このQGISがLERC非対応の場合、LINZは利用できません。利用できない取得元は通常一覧から隠れますが、選択中のLINZが残る場合は灰色になり、理由がツールチップに出ます。</p>
+<table class="grid">
+<tr><th>取得元</th><th>セル</th><th>提供・ライセンス</th>
+</tr>
+<tr><td>ローカル DEM ファイル</td><td>ファイルのまま</td><td>—</td>
+</tr>
+<tr><td>QLAE フォルダ（ローカル）</td><td>保存した取得元のまま</td><td>保存した取得元に従う（「9. DEMを保存して再利用する」）</td>
+</tr>
+<tr><td>国土地理院 標高タイル：利用可能な最高解像度・DEM1A 1 m・DEM5A 5 m・DEM10B 10 m</td><td>1〜10 m</td><td>国土地理院（国土地理院標高タイル）</td>
+</tr>
+<tr><td>VIRTUAL SHIZUOKA LP/Grid 0.5 m DTM（静岡県）</td><td>0.5 m</td><td>静岡県、CC BY 4.0</td>
+</tr>
+<tr><td>長野県 砂防課 R3-4 0.5 m DEM・林務部 0.5 m DEM（長野県）</td><td>0.5 m</td><td>長野県（G空間情報センターのデータセットのページを参照）</td>
+</tr>
+<tr><td>岐阜県 公開グリッド標高データ</td><td>図郭により異なる（0.5〜5 m）</td><td>岐阜県。<a href="https://gis-gifu.jp/gifu/Agreement?IsPost=False&amp;MapId=7&amp;RequestPage=%2Fgifu%2FMap%3Fmid%3D7">利用条件</a>：出典表示・非営利利用。用途により測量法上の承認が必要</td>
+</tr>
+<tr><td>AHN4 DTM（オランダ）</td><td>0.5 m</td><td>Rijkswaterstaat / PDOK、CC0</td>
+</tr>
+<tr><td>IGN LiDAR HD MNT（フランス）</td><td>0.5 m</td><td>IGN、Licence Ouverte / Open Licence（Etalab 2.0）</td>
+</tr>
+<tr><td>ラインラント＝プファルツ DGM1（ドイツ）</td><td>1 m</td><td>©GeoBasis-DE / LVermGeoRP（取得年）、dl-de/by-2-0</td>
+</tr>
+<tr><td>バイエルン DGM1（ドイツ）</td><td>1 m</td><td>Bayerische Vermessungsverwaltung、CC BY 4.0</td>
+</tr>
+<tr><td>LINZ DEM（ニュージーランド。LERC 対応の GDAL が必要）</td><td>1 m</td><td>Toitū Te Whenua LINZ ほか、CC BY 4.0</td>
+</tr>
+<tr><td>AWS Terrain Tiles（Mapzen Terrarium）ズーム 12〜14（全世界）</td><td>地域で異なる</td><td>Mapzen / AWS Open Data と元データの提供者</td>
+</tr>
+</table>
+<ul>
+<li>VIRTUAL SHIZUOKA とラインラント＝プファルツは、タイルの最新の測量の欠けを古い測量で補います。使った測量年は印刷レイアウトに出ます。</li>
+<li>プレビュー内にある静岡県・長野県・岐阜県・フランス・ドイツ・ニュージーランド・オランダの範囲を、取得元の選択に関係なく、まとめて網目で示します。地域の取得元を選ぶと、その地域の境界を破線で足します（ローカルDEMとQLAEフォルダは、そのデータのある範囲を示します）。網目は公開タイルのある範囲で、タイルの一部にしか標高が無いこともあります。保存済みのタイルは、標高のある所だけを網目で示します（初めの1回は裏で調べます）。静岡県は県全域の輪郭を目安に使い、海岸部などにデータの欠けがある場合があります。岐阜県の網目はグリッドZIPのリンクがある図郭です。ZIPに利用できる格子がない図郭もあります。</li>
+<li>岐阜県のデータは実行前に利用条件への同意を求めます。公開図郭は県全域ではありません。LEM形式と座標付きCSV・TXTをGeoTIFFに変換して使います。1つの図郭に複数の測量があるときは、いちばん細かい解像度の新しい測量を使い、値のない所（川の縁など）を同じ図郭の粗いLEM（例：2019年0.5 mの周りを2013年1 m）で埋めます。</li>
+<li>「ローカルDEMファイル」を選ぶとフォルダ選択が開きます。フォルダを指定した後、「ファイル」の一覧からDEMを選びます。「…」でフォルダを選び直し、その右のボタンでプレビューを選択中のDEMに合わせ直します。使えないファイルを選んだ場合は理由を「状態」に表示し、以前のファイル選択を維持します。</li>
+<li>位置情報のない DEM（CAD の DXF・DWG、位置や座標系のないラスター）は、選ぶと変換の窓が開きます。座標系・X と Y の入れ替え・単位を選ぶと、ファイルの座標をその座標系の値として DEM に変換し、ダウンロードした DEM と比べて合っているかを「状態」に示します（参考の機能です）。</li>
+</ul>
+</section>
+<section id="ja-basic">
+<h2>4. 作る図を選んで解析する</h2>
+<ol class="steps">
+<li>
+<h3>読みたい地形に合わせて図を選ぶ</h3>
+<p>起伏を見るなら「陰影起伏」、傾斜の区分を見るなら「傾斜」、尾根や谷の形を見るなら「CS立体図」、高さを追うなら「等高線」にチェックを入れます。谷ごとの集水範囲を見るときは「画面の範囲を使用」にして「流域範囲図」を選びます。</p>
+</li>
+<li>
+<h3>追加の地域解析を確認する</h3>
+<p>「地域」が表示される国では、取得元によって追加解析を使えます。必要な場合は地域解析の内容と出典を確認し、チェックを入れます。基本解析は少なくとも1つ選んでください。</p>
+</li>
+<li>
+<h3>名前を付けて実行し、状態を読む</h3>
+<p>解析名を入力して「実行」を押します。処理中は「状態」に進行状況とメモリ使用量が表示されます。中断したい場合は「中止」を押し、処理が止まるまで待ちます。完了後は解析管理で表示する図を選びます。</p>
+</li>
+</ol>
+<h3>各図の意味と計算条件</h3>
+<table>
+<tr><th>陰影起伏</th><td>光を当てた起伏の陰影。乗算で重ねます。</td>
+</tr>
+<tr><th>傾斜</th><td>傾斜（度）を 20° から 45° まで 5° ごとに色分けします（もりぞん（MORIZON）原版の傾斜の色区分）。</td>
+</tr>
+<tr><th>CS立体図</th><td>曲率・傾斜・標高を重ねた地形の表現。凹地（谷）は青、凸地（尾根）は赤みで出ます。傾斜とは排他です（解析管理でどちらか一方を選びます）。</td>
+</tr>
+<tr><th>等高線</th><td>5 m に平均しならした DEM から、10 m 間隔、20 m・100 m ごとに太く。基盤地図情報の等高線に似せた見た目です。できたレイヤーは最初は非表示です。</td>
+</tr>
+<tr><th>流域範囲図</th><td>「画面の範囲を使用」のときだけ。谷ごとの流域で、最小 2 ha。GRASS r.watershed（MFD、収束 5）で求めます。GRASS がない・動かないときは、同じ規則でプラグインが numpy で計算します。DEM の穴（水面など）は、流域の計算でだけ周りから埋めます。</td>
+</tr>
+</table>
+</section>
+<section id="ja-manage">
+<h2>5. できた地図を見る・表示を整える <a class="shot-link" href="images/manual/results-ja.jpg" data-credits="ja-screen-credits" data-caption="解析管理：フランスの実データの傾斜・沢の成立・CS Valley（ゲート高）">画面例：解析管理</a></h2>
+<ol class="steps">
+<li>
+<h3>見せる図にチェックを入れる</h3>
+<p>「プレビューに表示」の一覧で、必要な図をオンにします。等高線や地域解析は最初は非表示です。「傾斜」と「CS立体図」など、同時に表示できない組み合わせは片方を選ぶともう片方が外れます。解析で作る図の選択と、できた図を見せる選択は別です。</p>
+</li>
+<li>
+<h3>背景や調査情報を重ねる</h3>
+<p>「ベースマップ」「オーバーレイ」はプロジェクトのレイヤーから選びます。さらに重ねたい林班や道路などは「オプショナル1・2」で選びます。地域解析で取得したオルソフォトは背景用です。「ベースマップ」で選ぶと表示されます。選択欄の隣の表示ボタンやQGISレイヤーパネルで非表示になっていないかも確認してください。</p>
+</li>
+<li>
+<h3>用紙を決めて書き出しへ進む</h3>
+<p>用紙サイズは変更できますが、保存済みの解析範囲とラスター解像度は変わりません。紙面縮尺が変わります。プレビューの移動・拡大縮小と縦横の変更はできないため、別の範囲や向きで作るときは「解析管理を終了」し、新しい名前で解析します。表示が整ったらエクスポートへ進みます。</p>
+</li>
+</ol>
+<h3>表示の連動と終了時の扱い</h3>
+<ul>
+<li>解析のチェックは、クリックした選択を QGIS の設定に覚え、次に開いたときもその状態で始まります。</li>
+<li>結果は解析管理でチェックして見せます。解析のレイヤーはプロジェクトのプラグインのグループに置かれ、窓を閉じても残ります。「解析管理を終了」でプロジェクトから外します（ZIP は残ります）。</li>
+<li>解析管理のチェックを、QGIS のレイヤーパネル（メイン地図）にも反映します。</li>
+<li>描く順（上から）：オプショナル1・オプショナル2・オーバーレイ・解析のレイヤー・ベースマップ。</li>
+</ul>
+</section>
+<section id="ja-export">
+<h2>6. 用途に合わせて書き出す</h2>
+<ol class="steps">
+<li>
+<h3>資料に貼る画像を保存する</h3>
+<p>画像形式の切替ボタンでPNG・JPEG・TIFFから選び、画像解像度を設定します。形式名を表示した画像出力ボタンを押し、保存先を指定します。保存した画像を開いて、文字や線が必要な大きさで読めるか確認します。</p>
+</li>
+<li>
+<h3>現地地図アプリ用のGeoPDFを保存する</h3>
+<p>用紙とGeoPDF解像度を確認して「GeoPDF」を押し、保存先を指定します。作成完了を「状態」で確かめます。Maps4QGISで3D表示する場合は、GeoPDFと専用DEMを取り込む手順へ進みます。</p>
+</li>
+<li>
+<h3>QGISで使うレイヤーを残す</h3>
+<p>「レイヤー」を押します。解析データとスタイルが書き出され、通常のレイヤーのグループとして追加されます。保存先はプロジェクトのフォルダ内の <code>quick_landscape_analysis/exports/解析名/</code> です。既に書き出したレイヤーがプロジェクトにある場合は再書き出しせず、保存先を「状態」に表示します。</p>
+</li>
+<li>
+<h3>凡例付きの印刷物を作る</h3>
+<p>「印刷レイアウト」を押すと、QGISのレイアウト画面が開きます。地図・凡例・縮尺記号などを確認し、QGIS側で印刷または書き出します。この名前のレイアウトは次回作成時に置き換わるため、必要な成果物は保存してください。</p>
+</li>
+</ol>
+<h3>形式ごとの内容と保存の挙動</h3>
+<p>解析管理の「エクスポート」から書き出します。GeoPDF・画像・印刷レイアウトはプレビューに見えているとおりに描き、レイヤーは見え方によらず解析のすべてのレイヤーを書き出します。</p>
+<table>
+<tr><th>GeoPDF</th><td>現地調査用。GeoPDF を読む現地地図アプリで開きます。裏で作り、レイヤーは GeoPDF のレイヤーとして残ります。保存先は選べます。同じ GeoPDF を、その専用DEM（GeoPDF と同じ座標系で紙面全体を覆う DEM）とともに解析 ZIP にも入れます（解析 ZIP に入るのは最後に書き出した1つです）。</td>
+</tr>
+<tr><th>画像</th><td>QGIS の外の資料用。PNG・JPEG・TIFF をワールドファイル付きで、用紙の大きさで書き出します。ボタンが今の形式を示し、右のボタンで形式を切り替えます。</td>
+</tr>
+<tr><th>レイヤー</th><td>QGIS に残す調査情報。解析のレイヤーをスタイル（.qml）付きで、プロジェクトファイルのあるフォルダーに解析ごとのフォルダーを作って書き出し、普通のレイヤーとしてグループに置きます。印刷レイアウトの記録（<code>qlae_layout.json</code>）も書くので、レイヤーパネルでそのグループを右クリックし「印刷レイアウトを作成」で、プラグインの窓なしにレイアウトを作れます。専用DEM（dem_for_geopdf.tif）と、Maps4QGIS で作った GeoPDF も同じフォルダに書き出します（レイヤーには置きません）。</td>
+</tr>
+<tr><th>印刷レイアウト</th><td>一時的な記録。「Quick Landscape Analysis Explorer」という名前のレイアウトを1つ作り、作るたびに置き換えます。</td>
+</tr>
+</table>
+<h3>解像度</h3>
+<ul>
+<li>GeoPDF と画像はそれぞれ解像度を選べます：96・150・200・300・600 dpi と「カスタム…」（1〜3000 dpi）。初期値は GeoPDF 300 dpi、画像 200 dpi。GeoPDF の解像度は、陰影起伏やベースマップなど画像の部分の細かさです。</li>
+<li>一覧の「*」は処理上限の目安です。用紙ごとに、1枚の画像が 6,000 万画素以内に収まるいちばん細かい解像度（50 dpi 刻み）です。それを超えると、そのまま書き出すか上限で書き出すかを尋ねます。</li>
+<li>1枚の画像が約 2 GB を超えるときは、より強く注意します。メモリの少ない PC では失敗することがあります。</li>
+<li>印刷レイアウトは、QGIS のレイアウト側の書き出し解像度（変えなければ 300 dpi）に従います。</li>
+</ul>
+</section>
+<section id="ja-saved">
+<h2>7. 保存した解析をもう一度使う</h2>
+<ol class="steps">
+<li>
+<h3>保存した解析を選ぶ</h3>
+<p>その解析を保存したQGISプロジェクトを開きます。解析管理中なら「解析管理を終了」して入力画面へ戻ります。「解析結果の読み込み」の「解析結果」一覧から名前を選び、「読込」を押します。右側が解析管理に切り替わります。</p>
+</li>
+<li>
+<h3>一覧にない場合は保存先を確かめる</h3>
+<p>「フォルダを開く」で解析ZIPの保存先を開けます。一覧で選んだZIPは、ファイルマネージャーが対応していれば選択された状態で表示されます。保存先を確認した後は、一覧の更新ボタンで読み直します。この一覧は現在のプロジェクトの保存先を参照します。</p>
+</li>
+<li>
+<h3>表示を変えてもう一度書き出す</h3>
+<p>表示する図を選び直し、必要な形式でエクスポートします。ZIP内に作成済みの図を使うので、表示の切替や再出力のためにDEMを解析し直す必要はありません。別の解析条件や範囲が必要な場合は、新しい解析を作ります。</p>
+</li>
+</ol>
+<table>
+<tr><th>解析ZIP</th><td>プロジェクトの保存先 → <code>quick_landscape_analysis/analyses/解析名.zip</code>。解析を読み直すためのファイルです。</td>
+</tr>
+<tr><th>書き出したレイヤー</th><td>プロジェクトの保存先 → <code>quick_landscape_analysis/exports/解析名/</code>。通常のQGISレイヤーとして使います。</td>
+</tr>
+<tr><th>窓を閉じる</th><td>解析レイヤーはQGISプロジェクトに残ります。</td>
+</tr>
+<tr><th>解析管理を終了</th><td>解析用レイヤーをプロジェクトから外して入力画面へ戻ります。ZIPと「レイヤー」で書き出した通常レイヤーは残ります。</td>
+</tr>
+</table>
+<div class="note">解析用レイヤーはZIP内のデータを参照しています。ZIPを移動・削除すると参照できなくなります。プロジェクトを開くとき、参照先ZIPがなくなった解析用レイヤーは片付けられます。</div>
+</section>
+<section id="ja-maps">
+<h2>8. Maps4QGIS・スマホで使う</h2>
+<p>パソコンではMaps4QGIS、スマホではAvid Maps Extraを使います。まず座標系を確認し、使う端末の手順へ進みます。</p>
+<section id="ja-crs">
+<h3>持ち出す前に座標系を確認する</h3>
+<p>GeoPDF とその専用DEM は、プレビューの座標系で作ります。プレビューの座標系は QGIS のメイン地図から取ります（「QGIS メイン地図から中心・座標系・縮尺を取得」）。Maps4QGIS で開く前に、QGIS のプロジェクト（メイン地図）を次の座標系にして、プレビューに取り直してください。</p>
+<table>
+<tr><th>日本</th><td>その場所の <b>JGD2011 平面直角座標系</b>（EPSG:6669〜6687）を勧めます。Maps4QGIS の「DEM を自動取得」（国土地理院の標高タイル）は、日本の中の地図ならどの座標系でも使えます（平面直角座標系・JGD2011 緯度経度以外の地図では、DEM を JGD2011 緯度経度で作ります）。</td>
+</tr>
+<tr><th>日本以外</th><td>その地域の投影座標系（UTM のゾーンや、国の平面座標系）を勧めます。Maps4QGIS は投影座標系で生じる経線収差（回転）を補正します。広い範囲・高緯度の地図による歪みは補正しません。</td>
+</tr>
+<tr><th>共通</th><td>EPSG コードのある座標系を使ってください。DEM には位置情報と EPSG コードが必要で、GeoPDF と DEM の座標系は一致している必要があります（緯度経度の DEM は例外）。QLAE が作る専用DEM（dem_for_geopdf.tif）は、この条件に合わせてあります。</td>
+</tr>
+</table>
+<div class="note">Web メルカトル（EPSG:3857）などのメルカトルは、地図の上の距離が地上より長くなります（日本で約 1.2 倍、北緯 52° で約 1.6 倍）。現地で距離を読む地図には向きません。プレビューがメルカトルのまま GeoPDF や Maps4QGIS を作ろうとすると、QLAE がその場所に合う座標系（日本では平面直角座標系、日本の外では UTM のゾーン）を示して確認します。メルカトルの GeoPDF でも、Maps4QGIS は 3D 表示の大きさを地図の中心の緯度で地上の長さに直します（広い地図の端では少しずれます）。</div>
+</section>
+<p>Maps4QGIS は、QLAE に同梱した Avid Maps Extra の QGIS 版です。QLAE がこの PC の中で動かす小さなサーバーから、ブラウザで開きます。地図の変換と保存はブラウザの中で行います。</p>
+<h3>開き方</h3>
+<ul>
+<li><b>解析管理から（案内付き）</b>：右下の「Maps4QGIS」を押すと、今のプレビューから選んだ用紙・解像度で GeoPDF を作り、解析 ZIP と、レイヤーの書き出し先と同じ解析ごとのフォルダーに置いてから、読み込みの案内付きで開きます。</li>
+<li><b>案内なしで開く</b>：GeoPDF を作らず、案内も出さずに同じ地図を開きます。</li>
+<li><b>スマホ用 PWA</b>：Avid Maps の紹介ページを開きます（下の「Avid Maps について」）。</li>
+<li>解析を管理していないときは、右下の「Maps4QGIS」で直接開きます。QGIS の「プラグイン」メニューの「Maps4QGIS（QLAE から起動）」でも、QLAE の窓を開かずに開けます。</li>
+</ul>
+<h3>GeoPDF の読み込み（案内付き）</h3>
+<ol>
+<li><code>▤</code>（地図管理）を押し、「インポート開始」を押します。</li>
+<li>解析 ZIP の一覧から <code>geopdf.pdf</code> を選びます。</li>
+<li>「DEM を指定する」を押し、専用DEM（dem_for_geopdf.tif）を選びます。</li>
+<li>変換品質を選び、「変換する」を押します。</li>
+</ol>
+<p class="muted">選ぶ画面を開くたびに、選ぶファイルが点滅します。関係のない PDF や DEM は「別のファイルを開く」から選べます。DEM がない解析では、2D で取り込むか別の DEM を選べます。</p>
+<h3>GeoPDF の読み込み（案内なし）</h3>
+<p>インポートでは解析 ZIP を選ぶことが出来ます。解析 ZIP を選ぶと、GeoPDF と専用DEM（dem_for_geopdf.tif）を読み込みます。個別に書き出したGeoPDFを選択した場合DEMは対応する解析zipを選ぶことで専用DEMを読み込むことが出来ます。</p>
+<h3>地図画面のボタン</h3>
+<table>
+<tr><th><code>▤</code> 地図管理</th><td>GeoPDF の読み込み、保存した地図の一覧、バックアップ。</td>
+</tr>
+<tr><th><code>⌖</code> GPS 開始 / <code>◎</code> 現在地</th><td>位置の取得を始め、現在地へ移動します（長押しで追従）。</td>
+</tr>
+<tr><th><code>⚑</code> 現在地フラグ / <code>∿</code> 軌跡記録</th><td>現在地に印を付け、歩いた軌跡を記録します。記録は Field Log から GPX で書き出せます。</td>
+</tr>
+<tr><th><code>⌗</code> 座標</th><td>座標を表示します。</td>
+</tr>
+<tr><th><code>☀</code> 消灯防止</th><td>画面が消えないようにします。</td>
+</tr>
+<tr><th>3D 地形表示</th><td>DEM を指定した地図を 3D で表示します（方位・視線角度を変えられます）。</td>
+</tr>
+<tr><th>Specs</th><td>仕様と設定。言語（自動・English・日本語）や、バックアップの案内の入切。</td>
+</tr>
+</table>
+<div class="note">取り込んだ地図はブラウザに保存されます。最後の案内で、復元用のバックアップを書き出すか、書き出さずに終えるかを選べます。この PC のデスクトップ版と、スマホなどのオンライン版（PWA）は、ブラウザの保存場所が別です。スマホで使うときは、PDF と DEM をスマホかクラウドに移して、そちらで取り込んでください（PDF は上の exports フォルダに、DEM は「レイヤー」で同じフォルダに書き出せます）。</div>
+<section id="ja-avid">
+<h3>スマホのAvid Maps Extraへ持ち出す</h3>
+<ol>
+<li>解析管理で「レイヤー」を書き出し、専用DEMを保存します。GeoPDFも書き出します。</li>
+<li>GeoPDFと専用DEMをスマホまたはクラウドへ移します。PCのMaps4QGISに取り込んだだけではスマホへ同期されません。</li>
+<li>「スマホ用 PWA」から紹介ページを開き、スマホ側のAvid Maps ExtraでGeoPDFと専用DEMを別々に選んで取り込みます。解析ZIPの直接読込には対応していません。</li>
+</ol>
+<ul>
+<li>Avid Maps は、GeoPDF を取り込んで現地でオフラインで使う地図アプリ（ブラウザで動く PWA）です。タイル地図に頼らず、現場ごとの地図を対象にします。</li>
+<li>現在提供しているのは <b>Avid Maps Extra</b> だけです。以前の版の提供は終わっています。</li>
+<li>Maps4QGIS は、Avid Maps Extra の QGIS 版です。</li>
+<li>Avid Maps Extra は、解析 ZIP の読み込みに対応していません。GeoPDF と専用DEM を別々に選んでください。</li>
+<li>紹介ページ：<a href="https://avid.mokuren.ne.jp/avidmaps/system_overview.php">https://avid.mokuren.ne.jp/avidmaps/system_overview.php</a>
+</li>
+</ul>
+</section>
+</section>
+<section id="ja-reuse">
+<h2>9. DEMを保存して再利用する</h2>
+<ol class="steps">
+<li>
+<h3>次回以降も使う保存場所を設定する</h3>
+<p>「地域」の右の歯車から詳細設定を開き、QLAEフォルダに使う自分のフォルダを指定します。続けて提供データを使う解析を実行すると、再利用に対応する取得元のタイルが保存されます。</p>
+</li>
+<li>
+<h3>保存したタイルで解析する</h3>
+<p>「2. DEM」で「QLAEフォルダ」を選び、その下の一覧で取得元を選びます。網目を確認して、保存済み範囲の中に解析対象を収めて実行します。保存されていない場所は空白になります。</p>
+</li>
+</ol>
+<div class="note">QLAEフォルダを使う解析でも、GeoPDF用の専用DEMで不足を補う処理はネットワークを使います。すべての処理が完全にオフラインになるわけではありません。</div>
+<h3>保存期間・再取得・取得元ごとの違い</h3>
+<ul>
+<li>一度取得した DEM のタイルは残し、同じ場所の解析では足りない分だけを取得します。対象：VIRTUAL SHIZUOKA、長野県の2種、岐阜県のグリッド、ラインラント＝プファルツとバイエルン DGM1、国土地理院の標高タイル、AWS Terrain Tiles、AHN4 と IGN LiDAR HD（決まった格子で区切って保存）。LINZ は残しません。</li>
+<li>保存先は初期では、プロジェクトファイルのあるフォルダーにできる、QGIS を起動している間だけのフォルダーです。QGIS を起動し直した後の解析で片付けます。</li>
+<li>「地域」の右の歯車（詳細設定）で自分のフォルダ（QLAE フォルダ）を選ぶと、消すまでそこに残ります。</li>
+<li>測量年を持つ取得元（VIRTUAL SHIZUOKA、ラインラント＝プファルツ）は、毎回測量年を確かめて新しい測量があれば取得します。</li>
+<li>DEM の取得元に「QLAE フォルダ」（ローカルの下）を選ぶと、保存したタイルだけでネットワークを使わずに解析します。下の一覧でどの取得元のタイルを使うかを選び、プレビューに範囲を網目で示します。プレビューは動きません。詳細設定で、選んだときに保存済みの範囲全体へプレビューを合わせるようにもできます（離れた場所のタイルは小さな点になります）。タイルのない部分は空白のままです（専用DEM だけはネットワークで補います）。</li>
+<li>解析の後、「状態」に使い回したタイルと取得したタイルの数が出ます。</li>
+</ul>
+</section>
+<section id="ja-regional">
+<h2>10. 地域の追加解析・公開データを使う</h2>
+<ol class="steps">
+<li>
+<h3>地域の追加機能を選ぶ</h3>
+<p>プレビューを対象国へ移し、対応するDEM取得元を選びます。「3. 解析」の「地域」が有効になったら、下の国別説明と出典を確認してオンにします。初期状態はオンですが、前回の選択が記憶されます。</p>
+</li>
+<li>
+<h3>基本解析と一緒に実行する</h3>
+<p>基本解析を1つ以上選んで実行します。完了後、解析管理の右側の「地域」で見たい図をオンにしてください。地域のレイヤーは最初は非表示です。</p>
+</li>
+<li>
+<h3>公開データやオルソフォトを使う</h3>
+<p>オルソフォトはベースマップに選んでから表示します。ドイツ・フランスの公開データをGeoPDFに描いた場合は、同じフォルダに書き出される凡例PDFも確認してください。配布・利用時は下記の各出典と条件を確認します。</p>
+</li>
+</ol>
+<h3>表示される条件と共通の挙動</h3>
+<p>地域解析のある国では、プレビューがその国にある間、「3. 解析」のチェックの下に「地域」が出ます（DEM の取得元を選ぶまで灰色、初期はオン）。基本解析と一緒に実行し、同じ解析 ZIP（<code>regional/</code>）に入ります。レイヤーは最初は非表示で、解析管理の右の列（地域）に並びます。ベースマップ用のオルソフォトは、ベースマップに選んでいる間だけ、解析管理のチェックでオン／オフできます（ベースマップの表示と連動）。選んでいないときは灰色でオフです。地域解析のない国の対応は、予定もなく、ないとも決めていません。</p>
+<div class="country">
+<h3>日本</h3>
+<p>使える DEM 取得元：VIRTUAL SHIZUOKA、国土地理院 DEM1A 1 m、長野県の 0.5 m DEM（砂防課・林務部）、岐阜県のグリッド標高データ。ほかの取得元ではチェックが灰色になります。どちらも試作です。</p>
+<table>
+<tr><th>CS Valley（ゲート高・低）</th><td>CS立体図のうち、沢・湧水・窪地など凹んで見える所（CS立体図が青く塗る所）だけを残し、ほかは薄くしたもの。ゲートが高いほど、強い凹みだけを残します。CS立体図とは排他です。</td>
+</tr>
+<tr><th>沢の成立（MFD）</th><td>谷に集まる水の量（MFD で上から流れ込む面積）を水色で示し、CS Valley の凹みが沢として成り立っているかを読むためのもの。CS Valley の上に置きます。
+              <br/><span class="swatch" style="background:#d4f4fb"></span>0.1〜0.5 ha 谷頭・0次谷
+              <br/><span class="swatch" style="background:#9de6f5"></span>0.5〜2 ha 沢の始まり
+              <br/><span class="swatch" style="background:#5fd3ec"></span>2〜10 ha 沢
+              <br/><span class="swatch" style="background:#1fb5dc"></span>10 ha 以上 本流
+              <br/>0.1 ha 以下は描きません。段階の分け目は仮置きです。解析の枠の DEM だけで計算するので、枠より上流の面積は数えません。</td>
+</tr>
+</table>
+<p class="muted">出典：新しいデータは使いません。解析の DEM（選んだ取得元。上の「3. DEMを選ぶ」の提供・ライセンス）から作ります。</p>
+</div>
+<div class="country">
+<h3>オランダ</h3>
+<p>地図（解析管理の 地域・解析）</p>
+<table>
+<tr><th>段彩（NAP 基準）</th><td>PDOK が AHN DTM を見せる色で DEM を色分け（−8〜350 m、49 区分）。乗算で重ねます。新しいデータは使いません。</td>
+</tr>
+<tr><th>傾斜（範囲階調・試作）</th><td>穴埋めした DEM から作る傾斜。区分の分け目を範囲の傾斜に合わせます（場所ごとに変わるので比べられません）。基本の傾斜とは排他です。</td>
+</tr>
+<tr><th>地物の高さ（樹木・建物）</th><td>AHN の DSM から地面（穴埋めした DEM）を引いたもの。建物も含みます。</td>
+</tr>
+<tr><th>BRO 地形分類図</th><td>BRO Geomorfologische kaart 1:50,000。初回だけ全国分（約 213 MB）を取得して残し、解析ごとに範囲の分だけを使います。</td>
+</tr>
+</table>
+<p>データ（解析管理の 地域・データ）：DEM（穴埋め）、DSM、ベースマップ用のオルソフォトとカラー赤外オルソフォト（最新の年）。</p>
+<p class="muted">出典：AHN4 DTM・DSM（Rijkswaterstaat / PDOK、CC0）、BRO Geomorfologische kaart（PDOK、CC0）、オルソフォト（Beeldmateriaal.nl（PDOK）、CC BY 4.0）。国の輪郭：Bestuurlijke Gebieden（Kadaster、CC BY 4.0）。</p>
+</div>
+<div class="country">
+<h3>ドイツ</h3>
+<p>使える DEM 取得元：ラインラント＝プファルツ DGM1、バイエルン DGM1。ほかの取得元ではチェックが灰色になります。</p>
+<p>地図（解析管理の 地域・解析）：CS Valley（ゲート高・低）と沢の成立（MFD）。日本と同じもので、解析の DEM から作ります（試作）。</p>
+<p>公開データ（解析管理の 地域・公開データ）：解析の枠の範囲を取得し、公開されたとおりに描きます。輪郭と斜線だけで描くので、下の地形が読めます。スタイルは普通の QGIS のスタイルで、変えられます。</p>
+<table>
+<tr><th>樹種（DLR 2022）</th><td>森林の優占樹種（10 m のセル、10 区分）。セルはそのままポリゴンにしています（まとめません）。</td>
+</tr>
+<tr><th>樹冠の消失（DLR 2022）</th><td>同じデータの「樹冠の消失」の区分だけを別のレイヤーにしたもの。</td>
+</tr>
+<tr><th>森林機能図（バイエルン）</th><td>バイエルン DGM1 のときだけ。州の森林行政の Waldfunktionskarte。機能ごとのレイヤー（土壌保護林・休養林・雪崩防止林など）で、ポリゴンは切らずにそのままです。</td>
+</tr>
+</table>
+<p>データ（解析管理の 地域・データ）：ベースマップ用のオルソフォト（ラインラント＝プファルツ DOP20、バイエルン DOP40）。プレビューの範囲（GeoPDF の範囲）を取得します。</p>
+<p>公開データを描いた GeoPDF を書き出すと、その凡例 PDF を GeoPDF と同じフォルダに書き出します。</p>
+<p class="muted">出典：Tree Species Germany 2022（DLR、CC BY 4.0、範囲で切り出しポリゴン化）、Waldfunktionskarte（Bayerische Forstverwaltung、CC BY-SA 4.0、範囲で切り出し）、オルソフォト DOP20（LVermGeo RLP、dl-de/by-2-0）、DOP40（Bayerische Vermessungsverwaltung、CC BY 4.0）。</p>
+</div>
+<div class="country">
+<h3>フランス</h3>
+<p>使える DEM 取得元：IGN LiDAR HD MNT。ほかの取得元ではチェックが灰色になります。</p>
+<p>地図（解析管理の 地域・解析）：CS Valley（ゲート高・低）と沢の成立（MFD）。日本と同じもので、解析の DEM から作ります（試作）。</p>
+<p>公開データ（解析管理の 地域・公開データ）：IGN の Géoplateforme から解析の枠の範囲を取得し、公開されたとおりに描きます。輪郭と斜線だけで描くので、下の地形が読めます。</p>
+<table>
+<tr><th>森林の型（BD Forêt v2）</th><td>IGN の森林の型の区分。</td>
+</tr>
+<tr><th>国有林・市町村有林など・林班（ONF）</th><td>ONF の公有林（国有林と、それ以外の公有林）と林班。この 3 つは、解析管理でどれか 1 つを選びます。</td>
+</tr>
+</table>
+<p>データ（解析管理の 地域・データ）：ベースマップ用のオルソフォト（IGN BD ORTHO）。プレビューの範囲（GeoPDF の範囲）を取得します。</p>
+<p>公開データを描いた GeoPDF を書き出すと、その凡例 PDF を GeoPDF と同じフォルダに書き出します。</p>
+<p class="muted">出典：BD Forêt® v2（IGN）、ONF 公有林・林班（ONF）、オルソフォト BD ORTHO®（IGN）。いずれも Licence Ouverte 2.0（Etalab）、公開データは範囲で切り出し。</p>
+</div>
+</section>
+<section id="ja-trouble">
+<h2>11. 困ったときに確認する</h2>
+<p>まず「状態」のメッセージを確認してください。次の表は、操作中に迷いやすい場面の確認先です。</p>
+<table>
+<tr><th>実行できない</th><td>プロジェクトが保存済みか、解析名が重複していないか、DEMと基本解析が選ばれているかを確認します。ポリゴン指定では、対象地物の選択も確認します。</td>
+</tr>
+<tr><th>DEM取得元が出ない・選択が外れた</th><td>プレビューの場所と提供範囲を確認します。地域外へ移動すると選択が外れ、戻っても自動では選び直されません。「QLAEフォルダ未設定」の場合は詳細設定で保存先を選びます。</td>
+</tr>
+<tr><th>ローカルDEMを選べない</th><td>最初にフォルダ、その後に一覧からファイルを選びます。使用できないファイルを選んだときは「状態」の理由を読みます。位置情報がないデータは変換画面で設定が必要です。</td>
+</tr>
+<tr><th>地図が一部空白になる</th><td>網目があっても、タイル内の全セルに標高があるとは限りません。取得元の説明と「状態」を確認し、必要なら範囲や取得元を変更して別名で解析します。</td>
+</tr>
+<tr><th>できたはずの図が見えない</th><td>解析管理のチェックを確認します。等高線・地域解析は最初は非表示です。傾斜とCS立体図などの排他表示、背景・オプショナルレイヤーの表示ボタンも確認します。</td>
+</tr>
+<tr><th>プレビューが動かない</th><td>解析管理中は範囲が固定されています。周辺を見るときはQGISメイン地図を使い、範囲を変えて解析する場合は解析管理を終了します。</td>
+</tr>
+<tr><th>メモリの確認が出る</th><td>表示された必要量と空き容量を確認します。中止して範囲を狭める、より粗いDEMを選ぶ、他のアプリを閉じるなどで調整します。出力時なら用紙サイズやdpiも見直します。</td>
+</tr>
+<tr><th>保存した解析が一覧にない</th><td>現在のプロジェクトと「フォルダを開く」で保存先を確認し、更新ボタンで一覧を読み直します。</td>
+</tr>
+</table>
+</section>
+<section id="ja-about">
+<h2>12. 出典・権利・利用上の注意</h2>
+<ul>
+<li>このプラグインは DEM の提供者（国土地理院、静岡県、長野県、岐阜県など）が作ったものではなく、提供者の承認や保証はありません。</li>
+<li>取得したデータと、それから作った図の利用は、各提供者の条件（出典の表示、加工の明示）に従ってください。国土地理院の標高タイルは、<a href="https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html">国土地理院の利用規約</a>と測量法に従ってください。</li>
+<li>結果は下見のために DEM から計算したもので、現地と違うことがあります。現地で確かめてください。</li>
+<li>傾斜の色区分と流域の r.watershed の設定（MFD、収束 5）は、林野庁の森林ゾーニング支援ツール もりぞん（MORIZON）原版（Copyright (C) 2021 MIERUNE Inc.）から取っています。もりぞん（MORIZON）原版のコードは使用していません。</li>
+<li>CS立体図は長野県林業総合センターが考案した地形表現図法です。</li>
+<li>無保証で提供します。利用の結果について、作者は責任を負いません。</li>
+<li>ライセンス：GNU General Public License v2 以降。</li>
+</ul>
+<h3 id="ja-screen-credits">画面例の出典</h3>
+<p>画面例はフランスの実データをQLAEで表示して撮影しています。標高データ：IGN LiDAR HD MNT 0.5 m（© IGN、Licence Ouverte / Open Licence（Etalab 2.0））。ベースマップ：オルソフォト BD ORTHO®（© IGN、Licence Ouverte 2.0（Etalab））。傾斜・沢の成立・CS Valley は標高データをQLAEで加工したものです。</p>
+</section>
+</div>
+<!-- ===== English ===== -->
+<div id="content-en">
+<nav aria-label="Contents">
+<h2>Find your task</h2>
+<p>For a first run, start with chapter 1. Otherwise, jump to your task. Source-specific credits and terms are in chapters 3 and 10; shared limitations are in chapter 12.</p>
+<ol class="toc">
+<li><a href="#en-purpose">Make your first terrain map</a>
+</li>
+<li><a href="#en-preview">Set the location, area and sheet</a>
+</li>
+<li><a href="#en-dem">Choose a DEM and check credits and terms</a>
+</li>
+<li><a href="#en-basic">Choose maps and run the analysis</a>
+</li>
+<li><a href="#en-manage">View and adjust the result</a>
+</li>
+<li><a href="#en-export">Export for your task</a>
+</li>
+<li><a href="#en-saved">Reopen a saved analysis</a>
+</li>
+<li><a href="#en-maps">Use Maps4QGIS or a phone</a>
+</li>
+<li><a href="#en-reuse">Keep and reuse DEMs</a>
+</li>
+<li><a href="#en-regional">Use regional analysis and published data</a>
+</li>
+<li><a href="#en-trouble">Find help when something goes wrong</a>
+</li>
+<li><a href="#en-about">Credits, rights and limitations</a>
+</li>
+</ol>
+</nav>
+<section id="en-purpose">
+<h2>1. Make your first terrain map <a class="shot-link" href="images/manual/results-en.jpg" data-credits="en-screen-credits" data-caption="Analysis management: catchments, slope and hillshade from real French data.">Screenshot</a></h2>
+<p class="lead">Start by making a terrain map of one site and saving an image. Follow the steps below in order. If you already have an analysis, go to reopening saved analyses.</p>
+<ol class="steps">
+<li>
+<h3>Save the QGIS project and open QLAE</h3>
+<p>Display your site in QGIS and save the project. In Plugins → Quick Landscape Analysis Explorer, open Quick Landscape Analysis Explorer, or use its toolbar icon. The preview appears on the left and the inputs on the right. Use the language button at the bottom to switch between English and Japanese.</p>
+</li>
+<li>
+<h3>Fit the site on the sheet</h3>
+<p>For this example, choose "Use preview map extent" in "1. Area"; no polygon layer is needed. Drag and use the wheel in the preview, then choose the paper size, orientation and paper scale. Fit the site and its surroundings on the sheet. The central guide is for composition: the whole preview is analysed. See setting the area and sheet.</p>
+</li>
+<li>
+<h3>Choose elevation data (a DEM)</h3>
+<p>Open "Source" in "2. DEM" and choose a source available at your site. For your own data, choose "Local DEM file", select a folder, then choose the DEM in the File list. Choosing a local DEM fits the preview to it; adjust the sheet position and scale again. For published data, check coverage, credits and terms.</p>
+</li>
+<li>
+<h3>Choose the maps to make</h3>
+<p>For this first example, tick Hillshade and Slope in "3. Analysis" and untick the other outputs and Region. Previous choices are remembered, so check them before running. To also make a CS Map or other outputs, see choosing maps.</p>
+</li>
+<li>
+<h3>Name and run the analysis</h3>
+<p>Enter an analysis name and click Run in "4. Run". Leave the name blank to use the run time. A name already in use prevents a new run; choose another name. Read any data-terms or memory confirmation before proceeding. Status shows progress, and Run changes to Stop.</p>
+</li>
+<li>
+<h3>Check the result</h3>
+<p>On completion, the analysis is saved as a ZIP and the right side changes to Analysis management. Tick the maps to display and check the preview. Panning and zooming are disabled in this view; use the QGIS main map to look around. See adjusting the display.</p>
+</li>
+<li>
+<h3>Save an image</h3>
+<p>For this example, select PNG and an image resolution in Export at the lower left. Click the image export button showing PNG and choose the destination. Open the saved image to check it. For GeoPDF, QGIS layers or printing, continue with exporting for your task.</p>
+</li>
+</ol>
+<p>QLAE is for terrain reconnaissance: reading the landform of an area quickly from a DEM before going to the site. The slope classes, catchment size and contour intervals are fixed for reading forest terrain, so that maps of different areas can be compared, and checked in the field, on the same terms.</p>
+<div class="points">
+<div class="point"><b>Made on an A-series sheet</b>The preview is an A-series sheet. The analysis and the exports follow its frame.</div>
+<div class="point"><b>One analysis, one ZIP</b>ZIPs are stored in <code>quick_landscape_analysis/analyses/</code> under the project folder, ready to be loaded and exported again later.</div>
+<div class="point"><b>Exported for the task</b>A GeoPDF for the field, an image for documents, layers kept in QGIS, a print layout as a temporary record.</div>
+</div>
+<div class="note">A name already in use cannot be run (analyses are never overwritten). Saved analyses can be loaded from the "Results" list.</div>
+</section>
+<section id="en-preview">
+<h2>2. Set the location, area and sheet</h2>
+<ol class="steps">
+<li>
+<h3>Analyse the whole preview</h3>
+<p>Choose "Use preview map extent" in "1. Area". Use "Map navigation (1)" to position the site, choose the paper size and orientation, and select a Paper scale from the list. The central 3/5 frame guides the placement of the subject and its surroundings.</p>
+</li>
+<li>
+<h3>Analyse polygons</h3>
+<p>Load a polygon layer in QGIS, then choose Polygon layer and the layer in "1. Area". With "Use selected polygon features only" on, select the features using "Select polygon (2)". Turning it off clears the selection and uses polygons in the preview. Switch to the preview extent if you need a catchment map.</p>
+</li>
+<li>
+<h3>Check the sheet before running</h3>
+<p>Check that the subject and the surrounding terrain you need fit on the sheet. For a field GeoPDF or 3D view, also check the coordinate system now. The area and orientation are fixed once you enter analysis management.</p>
+</li>
+</ol>
+<h3>Preview controls</h3>
+<table>
+<tr><th>Pan and zoom</th><td>Drag to pan, wheel to zoom ("Map navigation (1)"). Zooming out stops where the whole earth fills the sheet's width or height.</td>
+</tr>
+<tr><th>Centre snap</th><td>Available with the Polygon layer area mode and Map navigation (1), except while dragging or selecting polygons. Within 45 px of the preview's centre a red cross follows the mouse, and within 15 px it snaps to the centre. The wheel then zooms about the centre, so the sheet's centre stays in place.</td>
+</tr>
+<tr><th>Select polygon (2)</th><td>Selects the polygons of the analysis area: click to select, drag to select a range, Shift adds, Ctrl selects or deselects. "Clear polygon selection" clears it.</td>
+</tr>
+<tr><th>With QGIS</th><td>The first view follows the QGIS main map; then the preview moves on its own. Buttons get the centre, CRS and scale from the main map again, and set the main map to the preview's centre and scale.</td>
+</tr>
+<tr><th>Paper</th><td>A5 to A0, portrait or landscape. Changing the paper changes the paper scale; the GeoPDF and the image use the chosen size.</td>
+</tr>
+<tr><th>Base map and overlay</th><td>Chosen below the preview from the project's layers, drawn with their QGIS styles. The base map is under the analysis, the overlay above it.</td>
+</tr>
+<tr><th>Top of the window</th><td>"country - region: latitude, longitude": the country and region of the chosen DEM source (for a local DEM or the global source, the country at the preview centre from QGIS's world map), and the preview centre (WGS84).</td>
+</tr>
+</table>
+<section id="en-area">
+<h3>Area handling and processing limits</h3>
+<table>
+<tr><th>Polygon layer</th><td>The selected polygons, or (with "Use selected polygon features only" off) the polygons in the preview, cut to the preview. Many polygons are combined in the analysis; broken ones are repaired first.</td>
+</tr>
+<tr><th>Use preview map extent</th><td>The preview's extent as it is. The catchment map can be chosen only with it.</td>
+</tr>
+<tr><th>Output frame</th><td>Every result uses one A-series frame around the area; DEM outside the frame may be used to compute edge values correctly.</td>
+</tr>
+<tr><th>With catchments</th><td>The DEM is fetched three times wider and higher than the frame. Catchments and contours are computed on that area; hillshade, slope and the CS Map on the frame with a margin of 96 cells; all are cut to the frame.</td>
+</tr>
+</table>
+<div class="note">Before an analysis the plugin estimates the DEM and the memory it takes. It asks first from about 40 km² of a 0.5 m DEM, and warns more strongly when it would not fit in the PC's free memory. While it runs, a memory meter is shown at the right of the Status heading.</div>
+</section>
+</section>
+<section id="en-dem">
+<h2>3. Choose a DEM and check credits and terms</h2>
+<p>A DEM holds ground elevations. Decide whether to fetch published data or use your own DEM.</p>
+<ol class="steps">
+<li>
+<h3>Fetch published data</h3>
+<p>Position the preview at your site, then choose a Source in "2. DEM". Check resolution, credits and terms in the table below. The mesh guides you to available coverage. If you move the preview afterwards, check that a source is still selected before running.</p>
+</li>
+<li>
+<h3>Use your own DEM</h3>
+<p>Choose "Local DEM file", select its folder, then select a file from the File list. Check the loaded-file message and the preview position. "…" chooses another folder; the button to its right fits the preview to the DEM again. Check that the file contains elevations: other single-band rasters, such as slope, cannot be distinguished automatically.</p>
+</li>
+<li>
+<h3>Use tiles already saved</h3>
+<p>Choose QLAE folder if you have already kept tiles there. For initial setup, see keeping and reusing DEMs.</p>
+</li>
+</ol>
+<h3>When source choices change</h3>
+<p>Choose a source in the "2. DEM" list. It is grouped by region, and only the sources whose region the preview touches are listed. When the preview leaves the chosen source's region, the choice is cleared and not brought back on return. Availability also checks tile coverage for sources that support it. LINZ cannot be used if this QGIS has no LERC support. Unavailable sources are normally hidden; if an already selected LINZ entry remains, it is greyed out and its tooltip explains why.</p>
+<table class="grid">
+<tr><th>Source</th><th>Cell</th><th>Provider / licence</th>
+</tr>
+<tr><td>Local DEM file</td><td>the file's</td><td>—</td>
+</tr>
+<tr><td>QLAE folder (Local)</td><td>the kept source's</td><td>as the kept source (see 9. Keep and reuse DEMs)</td>
+</tr>
+<tr><td>GSI elevation tiles: best available, DEM1A 1 m, DEM5A 5 m, DEM10B 10 m</td><td>1–10 m</td><td>Geospatial Information Authority of Japan (国土地理院標高タイル)</td>
+</tr>
+<tr><td>VIRTUAL SHIZUOKA LP/Grid 0.5 m DTM (Shizuoka)</td><td>0.5 m</td><td>Shizuoka Prefecture, CC BY 4.0</td>
+</tr>
+<tr><td>Nagano Sabo R3-4 0.5 m DEM / Nagano Rinmu 0.5 m DEM (Nagano)</td><td>0.5 m</td><td>Nagano Prefecture (see the dataset pages on G空間情報センター)</td>
+</tr>
+<tr><td>Gifu published elevation grids</td><td>varies by sheet (0.5–5 m)</td><td>Gifu Prefecture; <a href="https://gis-gifu.jp/gifu/Agreement?IsPost=False&amp;MapId=7&amp;RequestPage=%2Fgifu%2FMap%3Fmid%3D7">map terms</a> require attribution and non-commercial use; survey approval may apply</td>
+</tr>
+<tr><td>AHN4 DTM (Netherlands)</td><td>0.5 m</td><td>Rijkswaterstaat / PDOK, CC0</td>
+</tr>
+<tr><td>IGN LiDAR HD MNT (France)</td><td>0.5 m</td><td>IGN, Licence Ouverte / Open Licence (Etalab 2.0)</td>
+</tr>
+<tr><td>Rhineland-Palatinate DGM1 (Germany)</td><td>1 m</td><td>©GeoBasis-DE / LVermGeoRP (year obtained), dl-de/by-2-0</td>
+</tr>
+<tr><td>Bavaria DGM1 (Germany)</td><td>1 m</td><td>Bayerische Vermessungsverwaltung, CC BY 4.0</td>
+</tr>
+<tr><td>LINZ DEM (New Zealand; needs GDAL with LERC)</td><td>1 m</td><td>Toitū Te Whenua LINZ and the survey licensors, CC BY 4.0</td>
+</tr>
+<tr><td>AWS Terrain Tiles (Mapzen Terrarium), zoom 12–14 (global)</td><td>varies by region</td><td>Mapzen / AWS Open Data and their data sources</td>
+</tr>
+</table>
+<ul>
+<li>VIRTUAL SHIZUOKA and Rhineland-Palatinate fill gaps in a tile's newest survey from older surveys; the survey years used are shown on the print layout.</li>
+<li>The preview combines the coverage guides in view for Shizuoka, Nagano, Gifu, France, Germany, New Zealand and the Netherlands as a mesh, whichever source is chosen. Choosing a regional source adds a dashed outline of its region (a local DEM or the QLAE folder shows where its data are). The mesh marks published tiles, and a tile can hold heights in only part of it; kept tiles are shown where they hold heights (worked out once in the background). Shizuoka uses the whole-prefecture outline as a guide; coastal cells may be missing. Gifu's mesh marks linked grid ZIPs; some ZIPs contain no usable grid.</li>
+<li>Gifu data require acceptance of the map terms before analysis. Published grid ZIPs do not cover the whole prefecture. Fixed-width LEM and coordinate CSV/TXT grids are converted to GeoTIFF. Where a sheet holds several surveys, the finest and newest is used and cells it leaves empty (river margins, for example) are filled from the sheet's coarser LEM grids (for example 2013 1 m data around a 2019 0.5 m survey).</li>
+<li>Choosing "Local DEM file" opens a folder chooser. Select the folder, then choose the DEM in the File list. "…" chooses another folder; the button to its right fits the preview to the selected DEM again. If a file is rejected, Status explains why and the previous file selection is retained.</li>
+<li>A DEM without a position (CAD DXF or DWG, a raster without georeferencing or CRS) opens a conversion window when chosen. With the coordinate system, X/Y swap and units chosen, the file's coordinates are taken as values of that system; the result is compared with a downloaded DEM, and the Status section shows how well they agree (a reference feature).</li>
+</ul>
+</section>
+<section id="en-basic">
+<h2>4. Choose maps and run the analysis</h2>
+<ol class="steps">
+<li>
+<h3>Choose maps for what you want to read</h3>
+<p>Choose Hillshade for relief, Slope for slope classes, CS Map for ridge and valley shapes, or Contours to follow elevations. For catchments, use "Use preview map extent" and tick Catchment map.</p>
+</li>
+<li>
+<h3>Check regional additions</h3>
+<p>In supported countries, Region offers additional outputs for compatible sources. Check their contents and credits under regional analysis before enabling them. Select at least one basic analysis output.</p>
+</li>
+<li>
+<h3>Name, run and read Status</h3>
+<p>Enter a name and click Run. Status reports progress and memory usage. To cancel, click Stop and wait for the processing to stop. After completion, choose what to display in Analysis management.</p>
+</li>
+</ol>
+<h3>What each map means and how it is calculated</h3>
+<table>
+<tr><th>Hillshade</th><td>The relief lit from one side, drawn multiplied.</td>
+</tr>
+<tr><th>Slope</th><td>Slope in degrees, in 5° classes from 20° to 45° (the slope colour classes of the original MORIZON).</td>
+</tr>
+<tr><th>CS Map</th><td>Curvature, slope and elevation combined: hollows (valleys) blue, ridges reddish. Exclusive with the slope (analysis management ticks one of the two).</td>
+</tr>
+<tr><th>Contours</th><td>Every 10 m, thicker every 20 m and 100 m, from a DEM averaged to 5 m and smoothed, styled like the GSI basic-map contours. The layer is hidden at first.</td>
+</tr>
+<tr><th>Catchment map</th><td>With "Use preview map extent" only. Catchments by valley, smallest 2 ha, by GRASS r.watershed (MFD, convergence 5); where GRASS is missing or does not run, the plugin computes them with numpy after the same rules. Gaps in the DEM (water surfaces) are filled from around them for the catchments only.</td>
+</tr>
+</table>
+</section>
+<section id="en-manage">
+<h2>5. View and adjust the result <a class="shot-link" href="images/manual/results-en.jpg" data-credits="en-screen-credits" data-caption="Analysis management: catchments, slope and hillshade from real French data.">Screenshot: analysis management</a></h2>
+<ol class="steps">
+<li>
+<h3>Tick the maps to display</h3>
+<p>In the preview layer list, turn on the maps you need. Contours and regional outputs start hidden. For exclusive pairs such as Slope and CS Map, selecting one unticks the other. Choosing which maps to calculate is separate from choosing which calculated maps to display.</p>
+</li>
+<li>
+<h3>Add a background and survey layers</h3>
+<p>Choose Base map and Overlay from the project layers. Use Optional 1 and 2 for additional compartments, roads or other information. An orthophoto fetched by a regional analysis is a background: choose it as the Base map to show it. Also check the visibility buttons beside the selectors and the QGIS layer panel if a chosen layer is hidden.</p>
+</li>
+<li>
+<h3>Choose paper size, then export</h3>
+<p>You can change the paper size; this changes paper scale, not the saved analysis area or raster resolution. Panning, zooming and changing orientation are disabled. For a different extent or orientation, finish analysis management and run a new analysis with another name. When the display is ready, continue to Export.</p>
+</li>
+</ol>
+<h3>Linked visibility and finishing</h3>
+<ul>
+<li>The analysis ticks you click are kept in the QGIS settings, so the window opens with them next time.</li>
+<li>Results are shown with ticks in analysis management. The analysis layers are placed in the plugin's group in the project and stay when the window closes. "Finish analysis management" removes them from the project (the ZIP stays).</li>
+<li>The ticks of analysis management also go to the QGIS layer panel (the main map).</li>
+<li>Drawing order, top first: optional 1, optional 2, overlay, analysis layers, base map.</li>
+</ul>
+</section>
+<section id="en-export">
+<h2>6. Export for your task</h2>
+<ol class="steps">
+<li>
+<h3>Save an image for a document</h3>
+<p>Use the format-switch button to choose PNG, JPEG or TIFF, and set the image resolution. Click the image export button showing that format, then choose a destination. Open the saved image to check the readability of text and lines.</p>
+</li>
+<li>
+<h3>Save a GeoPDF for a field map app</h3>
+<p>Check the paper size and GeoPDF resolution, click GeoPDF and choose a destination. Check Status for completion. For a 3D view in Maps4QGIS, continue with importing the GeoPDF and its DEM.</p>
+</li>
+<li>
+<h3>Keep layers for QGIS</h3>
+<p>Click Layers. The analysis files and styles are exported and added as ordinary layers in a group. The destination is <code>quick_landscape_analysis/exports/analysis-name/</code> inside the project folder. If exported layers are already in the project, the export is not repeated; Status shows their location.</p>
+</li>
+<li>
+<h3>Make a printable map with a legend</h3>
+<p>Click Print layout to open the QGIS layout designer. Check the map, legend and scale bar, then print or export from QGIS. The next layout of this name replaces it, so save any output you need to keep.</p>
+</li>
+</ol>
+<h3>Contents and saving behaviour of each format</h3>
+<p>Exports are in analysis management. The GeoPDF, the image and the print layout draw exactly what the preview shows; the layers export writes all the layers of the analysis, whatever the preview shows.</p>
+<table>
+<tr><th>GeoPDF</th><td>For field surveys, opened in a field map app that reads GeoPDF. Made in the background; each layer is kept as a GeoPDF layer. You choose where to save it. The same GeoPDF is also put in the analysis ZIP with its dedicated DEM (a DEM in the GeoPDF's CRS covering the whole sheet; the ZIP holds the last one exported).</td>
+</tr>
+<tr><th>Image</th><td>For documents outside QGIS: PNG, JPEG or TIFF with a world file, at the paper size. The button names its format; the button at its right switches the format.</td>
+</tr>
+<tr><th>Layers</th><td>Survey information kept in QGIS. The analysis layers are written with their styles (.qml) to a folder for each analysis, made in the folder of the project file, and added as ordinary layers in a group. A record of the print layout (<code>qlae_layout.json</code>) is written too: right-click the group in the layer panel and choose "Make print layout" to make the layout without the plugin's window. The dedicated DEM (<code>dem_for_geopdf.tif</code>) and a GeoPDF made by Maps4QGIS are written to the same folder (not added as layers).</td>
+</tr>
+<tr><th>Print layout</th><td>A temporary record: one layout named "Quick Landscape Analysis Explorer", replaced by each new one.</td>
+</tr>
+</table>
+<h3>Resolution</h3>
+<ul>
+<li>The GeoPDF and the image each have a resolution: 96, 150, 200, 300, 600 dpi and "Custom..." (1 to 3000 dpi). Defaults: GeoPDF 300 dpi, image 200 dpi. The GeoPDF's resolution is that of its image parts (hillshade, base map, ...).</li>
+<li>"*" in the lists marks the guideline processing limit: for each paper, the finest resolution (in 50 dpi steps) whose image stays within 60 million pixels. Above it, the export asks whether to export as it is or at the limit.</li>
+<li>When one image would go over about 2 GB, the notice is stronger: a PC without enough memory may fail to export it.</li>
+<li>The print layout follows the layout's own export resolution in QGIS (300 dpi unless changed).</li>
+</ul>
+</section>
+<section id="en-saved">
+<h2>7. Reopen a saved analysis</h2>
+<ol class="steps">
+<li>
+<h3>Choose a saved analysis</h3>
+<p>Open the QGIS project used to save it. If you are managing an analysis, click Finish analysis management to return to the inputs. Under Load analysis results, choose a name in Results and click Load. Analysis management opens.</p>
+</li>
+<li>
+<h3>Check the folder if it is missing from the list</h3>
+<p>Open folder opens the analysis ZIP directory and selects the chosen ZIP where the file manager supports it. After checking the files, use the refresh button to rebuild the list. The list refers to the current project’s storage location.</p>
+</li>
+<li>
+<h3>Adjust the display and export again</h3>
+<p>Choose which saved maps to show and export in the required format. Display changes and re-export use the maps already in the ZIP; they do not require recalculating the DEM. Create a new analysis for different conditions or a different area.</p>
+</li>
+</ol>
+<table>
+<tr><th>Analysis ZIP</th><td>Project folder → <code>quick_landscape_analysis/analyses/analysis-name.zip</code>. Used to reopen an analysis.</td>
+</tr>
+<tr><th>Exported layers</th><td>Project folder → <code>quick_landscape_analysis/exports/analysis-name/</code>. Used as ordinary QGIS layers.</td>
+</tr>
+<tr><th>Close the window</th><td>The analysis layers remain in the QGIS project.</td>
+</tr>
+<tr><th>Finish analysis management</th><td>Removes analysis layers from the project and returns to the inputs. The ZIP and ordinary layers written by Layers export remain.</td>
+</tr>
+</table>
+<div class="note">Analysis layers refer to data inside the ZIP. Moving or deleting it breaks those references. When a project opens, analysis layers whose ZIP is missing are removed.</div>
+</section>
+<section id="en-maps">
+<h2>8. Use Maps4QGIS or a phone</h2>
+<p>Use Maps4QGIS on the computer or Avid Maps Extra on a phone. Check the coordinate system first, then follow the steps for your device.</p>
+<section id="en-crs">
+<h3>Check the coordinate system before exporting</h3>
+<p>The GeoPDF and its dedicated DEM are made in the preview's CRS, which comes from the QGIS main map ("Get the centre, CRS and scale from the QGIS main map"). Before opening Maps4QGIS, set the QGIS project (main map) to the CRS below and get it into the preview again.</p>
+<table>
+<tr><th>Japan</th><td>The place's <b>JGD2011 Japan Plane Rectangular CS</b> (EPSG:6669–6687) is recommended. Maps4QGIS's "Fetch DEM automatically" (GSI elevation tiles) works for maps in Japan in any CRS (for maps in a CRS other than a plane rectangular CS or JGD2011 latitude/longitude, the DEM is made in JGD2011 latitude/longitude).</td>
+</tr>
+<tr><th>Elsewhere</th><td>The region's projected CRS (a UTM zone or the national grid) is recommended. Maps4QGIS corrects the rotation (meridian convergence) of projected CRSs; it does not correct the distortion of wide or high-latitude maps.</td>
+</tr>
+<tr><th>Always</th><td>Use a CRS with an EPSG code. The DEM needs its position and an EPSG code, and the GeoPDF and the DEM must be in the same CRS (a latitude/longitude DEM is the exception). The dedicated DEM QLAE makes (<code>dem_for_geopdf.tif</code>) meets these conditions.</td>
+</tr>
+</table>
+<div class="note">In Mercator, such as Web Mercator (EPSG:3857), distances on the map are longer than on the ground (about 1.2 times in Japan, 1.6 times at 52° north), so it does not suit a map for reading distances in the field. When the preview is in Mercator, QLAE suggests a CRS for the place (a plane rectangular CS in Japan, a UTM zone elsewhere) before it makes a GeoPDF or opens Maps4QGIS. For a Mercator GeoPDF, Maps4QGIS still scales the 3D view to ground lengths at the map's centre latitude (wide maps are slightly off at their edges).</div>
+</section>
+<p>Maps4QGIS is the QGIS version of Avid Maps Extra, bundled with QLAE. It opens in the browser from a small server QLAE runs on this PC; maps are converted and saved in the browser.</p>
+<h3>Opening it</h3>
+<ul>
+<li><b>From analysis management (guided)</b>: "Maps4QGIS" at the bottom right makes a GeoPDF of the current preview with the chosen paper and resolution, puts it in the analysis ZIP and in the same folder for each analysis that layers are exported to, and opens the map with an import guide.</li>
+<li><b>Open without guide</b>: opens the same map without making a GeoPDF or showing the guide.</li>
+<li><b>Mobile PWA</b>: opens the Avid Maps overview page (see About Avid Maps).</li>
+<li>When no analysis is being managed, "Maps4QGIS" at the bottom right opens it directly; "Maps4QGIS from QLAE" in the QGIS Plugins menu opens it without the QLAE window.</li>
+</ul>
+<h3>Importing the GeoPDF (guided)</h3>
+<ol>
+<li>Click <code>▤</code> (Map Library), then "Start import".</li>
+<li>Select <code>geopdf.pdf</code> from the analysis ZIP list.</li>
+<li>Click "Choose a DEM" and select the dedicated DEM (<code>dem_for_geopdf.tif</code>).</li>
+<li>Choose the conversion quality and click "Convert".</li>
+</ol>
+<p class="muted">The file to choose blinks when each picker opens. Other PDFs or DEMs can be chosen with "Open another file". For an analysis without a DEM, import the GeoPDF in 2D or choose another DEM.</p>
+<h3>Importing the GeoPDF (without the guide)</h3>
+<p>An analysis ZIP can be chosen in the import. Choosing an analysis ZIP loads the GeoPDF and its dedicated DEM (<code>dem_for_geopdf.tif</code>). When a separately exported GeoPDF is chosen, its dedicated DEM can be loaded by choosing the matching analysis ZIP as the DEM.</p>
+<h3>Map buttons</h3>
+<table>
+<tr><th><code>▤</code> Map Library</th><td>GeoPDF import, stored maps, backup.</td>
+</tr>
+<tr><th><code>⌖</code> Start GPS / <code>◎</code> Location</th><td>Starts positioning and moves to your location (long press to follow).</td>
+</tr>
+<tr><th><code>⚑</code> Flag / <code>∿</code> Track</th><td>Marks your location and records your track; the Field Log exports them as GPX.</td>
+</tr>
+<tr><th><code>⌗</code> Coordinates</th><td>Shows the coordinates.</td>
+</tr>
+<tr><th><code>☀</code> Keep awake</th><td>Keeps the screen on.</td>
+</tr>
+<tr><th>3D terrain</th><td>Shows a map with a DEM in 3D (heading and view angle can be changed).</td>
+</tr>
+<tr><th>Specs</th><td>Specifications and settings: language (Auto, English, Japanese) and backup reminders on or off.</td>
+</tr>
+</table>
+<div class="note">Imported maps are saved in the browser. The final guide lets you export a backup for recovery or finish without one. The desktop app on this PC and the online (PWA) version on a phone have separate browser storage: to use the map on a phone, move the PDF and the DEM to the phone or your cloud storage and import them there (the PDF is in the exports folder above; "Layers" writes the DEM to the same folder).</div>
+<section id="en-avid">
+<h3>Take the map to Avid Maps Extra on a phone</h3>
+<ol>
+<li>Export Layers from analysis management to save the dedicated DEM, and export a GeoPDF.</li>
+<li>Transfer both files to the phone or cloud. Importing into Maps4QGIS on the PC does not synchronize them to the phone.</li>
+<li>Open the introduction page via the smartphone PWA option, then import the GeoPDF and dedicated DEM separately in Avid Maps Extra on the phone. Direct analysis ZIP import is not supported there.</li>
+</ol>
+<ul>
+<li>Avid Maps is a field map app (a PWA running in the browser) that imports GeoPDFs for offline use on site. It is for site-specific maps, not tile maps.</li>
+<li>Only <b>Avid Maps Extra</b> is provided now; the earlier version is no longer provided.</li>
+<li>Maps4QGIS is the QGIS version of Avid Maps Extra.</li>
+<li>Avid Maps Extra does not read analysis ZIPs. Choose the GeoPDF and its dedicated DEM separately.</li>
+<li>Overview page: <a href="https://avid.mokuren.ne.jp/avidmaps/system_overview.php">https://avid.mokuren.ne.jp/avidmaps/system_overview.php</a>
+</li>
+</ul>
+</section>
+</section>
+<section id="en-reuse">
+<h2>9. Keep and reuse DEMs</h2>
+<ol class="steps">
+<li>
+<h3>Choose a folder to keep tiles for later</h3>
+<p>Open Advanced settings with the gear beside Region and choose your own QLAE folder. Then run an analysis using a published source: tiles from sources that support reuse are kept there.</p>
+</li>
+<li>
+<h3>Analyse the saved tiles</h3>
+<p>Choose QLAE folder in "2. DEM", then select a source in the list below it. Check the coverage mesh and place the analysis within the saved area before running. Areas without saved tiles remain blank.</p>
+</li>
+</ol>
+<div class="note">Even with a QLAE folder, filling missing data in the dedicated GeoPDF DEM uses the network. This does not make every operation fully offline.</div>
+<h3>Retention, updates and differences between sources</h3>
+<ul>
+<li>Fetched DEM tiles are kept, and an analysis of the same place fetches only the missing ones. Kept: VIRTUAL SHIZUOKA, the two Nagano DEMs, Gifu grids, Rhineland-Palatinate and Bavaria DGM1, GSI elevation tiles, AWS Terrain Tiles, and AHN4 and IGN LiDAR HD (in chunks on a fixed grid). LINZ is not kept.</li>
+<li>By default they are kept for the QGIS run in a folder made in the folder of the project file, removed by an analysis after QGIS is started again.</li>
+<li>In the advanced settings (the gear at the right of Region), a folder of your own (the QLAE folder) keeps them until you remove them.</li>
+<li>Sources with survey years (VIRTUAL SHIZUOKA, Rhineland-Palatinate) check the years every time and fetch a newer survey.</li>
+<li>With "QLAE folder" (under Local) as the DEM source, an analysis uses only the kept tiles, without the network. A second list chooses whose tiles, and the preview shows their area with a mesh. The preview stays where it is; an option in the advanced settings fits it to all the kept tiles when they are chosen (tiles far apart then show as small specks). Parts without tiles are left blank (only the dedicated DEM fills its gaps from the network).</li>
+<li>After an analysis, the Status section tells how many tiles were reused and downloaded.</li>
+</ul>
+</section>
+<section id="en-regional">
+<h2>10. Use regional analysis and published data</h2>
+<ol class="steps">
+<li>
+<h3>Choose regional additions</h3>
+<p>Move the preview to the country and select a compatible DEM source. When Region in "3. Analysis" is enabled, read the country-specific contents and credits below and turn it on if required. It starts on by default, but your previous choice is remembered.</p>
+</li>
+<li>
+<h3>Run together with basic analysis</h3>
+<p>Select at least one basic output and run. Afterwards, turn on the required maps in the Region column of Analysis management. Regional layers start hidden.</p>
+</li>
+<li>
+<h3>Use published data or orthophotos</h3>
+<p>Select an orthophoto as the Base map to display it. If a GeoPDF includes German or French published data, also check the legend PDF written beside it. Read the credits and terms below before distributing or using the results.</p>
+</li>
+</ol>
+<h3>Availability and shared behaviour</h3>
+<p>Where a country has one, a "Regional" check appears under the checks of "3. Analysis" while the preview is in that country (greyed until a DEM source is chosen; on by default). It runs with the basic analysis and is kept in the same analysis ZIP (<code>regional/</code>). Its layers are off at first and listed in the right-hand column (Regional) of analysis management. An orthophoto for the base map can be turned on or off with its tick in analysis management while it is chosen as the base map (it is the base map's on/off); otherwise it is greyed and off. For countries without one, future support is neither scheduled nor ruled out.</p>
+<div class="country">
+<h3>Japan</h3>
+<p>For these DEM sources: VIRTUAL SHIZUOKA, GSI DEM1A 1 m, the Nagano 0.5 m DEMs (Sabo, Rinmu), and Gifu elevation grids; with another source the check is greyed. Both are prototypes.</p>
+<table>
+<tr><th>CS Valley (Gate High, Low)</th><td>The CS Map with only what it colours as hollows kept (streams, springs, hollows: what the CS Map draws blue), the rest faint. The higher the gate, the stronger a hollow must be to stay. Exclusive with each other and with the CS Map.</td>
+</tr>
+<tr><th>Valley flow (MFD)</th><td>How much water gathers along the valleys (the area draining from above by MFD flow), in light blue, to read which hollows of the CS Valley have become streams. Drawn above the CS Valley.
+              <br/><span class="swatch" style="background:#d4f4fb"></span>0.1–0.5 ha valley head / hollow
+              <br/><span class="swatch" style="background:#9de6f5"></span>0.5–2 ha channel start
+              <br/><span class="swatch" style="background:#5fd3ec"></span>2–10 ha stream
+              <br/><span class="swatch" style="background:#1fb5dc"></span>over 10 ha main stream
+              <br/>Up to 0.1 ha is not drawn. The stages are provisional. Computed on the analysis frame's DEM only: the area above the frame is not counted.</td>
+</tr>
+</table>
+<p class="muted">Source: no new data; made from the analysis DEM (the chosen source; see its provider and licence in 3. Choose a DEM).</p>
+</div>
+<div class="country">
+<h3>The Netherlands</h3>
+<p>Maps (Regional, Analysis in analysis management)</p>
+<table>
+<tr><th>NAP colouring</th><td>The DEM coloured as PDOK shows the AHN DTM (−8 to 350 m, 49 classes), drawn multiplied. No new data.</td>
+</tr>
+<tr><th>Slope (local scale, prototype)</th><td>The slope from the DEM with its holes filled, its class breaks fitted to the area (they change from place to place, so they cannot be compared). Exclusive with the basic slope.</td>
+</tr>
+<tr><th>Object height (trees and buildings)</th><td>AHN's DSM less the ground (the DEM with its holes filled); buildings included.</td>
+</tr>
+<tr><th>Geomorphology</th><td>BRO Geomorfologische kaart 1:50,000. The whole country's map (about 213 MB) is fetched the first time and kept; each analysis keeps only its area.</td>
+</tr>
+</table>
+<p>Data (Regional, Data in analysis management): DEM (holes filled), DSM, and the newest orthophoto and colour-infrared orthophoto for the base map.</p>
+<p class="muted">Sources: AHN4 DTM and DSM (Rijkswaterstaat / PDOK, CC0), BRO Geomorfologische kaart (PDOK, CC0), orthophotos (Beeldmateriaal.nl (PDOK), CC BY 4.0). Country outline: Bestuurlijke Gebieden (Kadaster, CC BY 4.0).</p>
+</div>
+<div class="country">
+<h3>Germany</h3>
+<p>For these DEM sources: Rhineland-Palatinate DGM1 and Bavaria DGM1; with another source the check is greyed.</p>
+<p>Maps (Regional, Analysis in analysis management): CS Valley (Gate High, Low) and Valley flow (MFD), the same as Japan's, made from the analysis DEM (prototypes).</p>
+<p>Published data (Regional, Published data in analysis management): fetched for the analysis frame and drawn as published, with outlines and hatching only, so the terrain under it stays readable. The styles are ordinary QGIS styles and can be changed.</p>
+<table>
+<tr><th>Tree species (DLR 2022)</th><td>The dominant tree species of the forest (10 m cells, 10 classes). The cells are turned into polygons as they are (not merged).</td>
+</tr>
+<tr><th>Canopy cover loss (DLR 2022)</th><td>The "canopy cover loss" class of the same data, as a layer of its own.</td>
+</tr>
+<tr><th>Forest function map (Bavaria)</th><td>With Bavaria DGM1 only. The state forest administration's Waldfunktionskarte, a layer for each function (soil protection, recreation, avalanche protection, ...), its polygons whole, not cut.</td>
+</tr>
+</table>
+<p>Data (Regional, Data in analysis management): the orthophoto for the base map (Rhineland-Palatinate DOP20, Bavaria DOP40), fetched over the preview (the GeoPDF's area).</p>
+<p>When a GeoPDF with published data in it is exported, the legend PDFs of that data are written beside the GeoPDF.</p>
+<p class="muted">Sources: Tree Species Germany 2022 (DLR, CC BY 4.0, cut to the area and turned into polygons), Waldfunktionskarte (Bayerische Forstverwaltung, CC BY-SA 4.0, cut to the area), orthophotos DOP20 (LVermGeo RLP, dl-de/by-2-0) and DOP40 (Bayerische Vermessungsverwaltung, CC BY 4.0).</p>
+</div>
+<div class="country">
+<h3>France</h3>
+<p>For this DEM source: IGN LiDAR HD MNT; with another source the check is greyed.</p>
+<p>Maps (Regional, Analysis in analysis management): CS Valley (Gate High, Low) and Valley flow (MFD), the same as Japan's, made from the analysis DEM (prototypes).</p>
+<p>Published data (Regional, Published data in analysis management): fetched from IGN's Géoplateforme for the analysis frame and drawn as published, with outlines and hatching only, so the terrain under it stays readable.</p>
+<table>
+<tr><th>Forest types (BD Forêt v2)</th><td>IGN's forest types.</td>
+</tr>
+<tr><th>State forests, other public forests, forest compartments (ONF)</th><td>ONF's public forests (state forests and the other public forests) and forest compartments. One of the three is chosen at a time in analysis management.</td>
+</tr>
+</table>
+<p>Data (Regional, Data in analysis management): the orthophoto for the base map (IGN BD ORTHO), fetched over the preview (the GeoPDF's area).</p>
+<p>When a GeoPDF with published data in it is exported, the legend PDFs of that data are written beside the GeoPDF.</p>
+<p class="muted">Sources: BD Forêt® v2 (IGN), ONF public forests and forest compartments (ONF), orthophoto BD ORTHO® (IGN); all Licence Ouverte 2.0 (Etalab), the published data cut to the area.</p>
+</div>
+</section>
+<section id="en-trouble">
+<h2>11. Find help when something goes wrong</h2>
+<p>Read Status first. Use this table to find the relevant instructions when an operation does not behave as expected.</p>
+<table>
+<tr><th>Cannot run</th><td>Check that the project is saved, the analysis name is unused, and a DEM and at least one basic output are selected. For polygon mode, also check the selected features.</td>
+</tr>
+<tr><th>A source is missing or deselected</th><td>Check the preview position and source coverage. Moving outside a source clears its selection; returning does not select it again. For QLAE folder not set, choose storage in Advanced settings.</td>
+</tr>
+<tr><th>Cannot choose a local DEM</th><td>Choose a folder first, then a file in the list. Read Status if the file is rejected. Data without georeferencing need settings in the conversion dialog.</td>
+</tr>
+<tr><th>Part of the map is blank</th><td>A coverage mesh does not guarantee elevations in every cell of a tile. Read the source notes and Status; if needed, adjust the area or source and run under a new name.</td>
+</tr>
+<tr><th>A calculated map is hidden</th><td>Check its tick in Analysis management. Contours and regional layers start hidden. Check exclusive pairs such as Slope and CS Map, and visibility buttons for the background and optional layers.</td>
+</tr>
+<tr><th>The preview will not move</th><td>Analysis management fixes the preview extent. Use the QGIS main map to look around. Finish management to analyse a different area.</td>
+</tr>
+<tr><th>A memory confirmation appears</th><td>Read the estimated requirement and available memory. You can stop and reduce the area, choose a coarser DEM or close other applications. For export, also reconsider paper size and dpi.</td>
+</tr>
+<tr><th>A saved analysis is missing</th><td>Check the current project and use Open folder to inspect its storage, then refresh the list.</td>
+</tr>
+</table>
+</section>
+<section id="en-about">
+<h2>12. Credits, rights and limitations</h2>
+<ul>
+<li>This plugin was not made by the providers of the DEM data (such as the Geospatial Information Authority of Japan, Shizuoka Prefecture, Nagano Prefecture or Gifu Prefecture), and is not endorsed or guaranteed by them.</li>
+<li>Use of the fetched data and of the maps made from it must follow each provider's terms: show the source, and note any processing. For GSI elevation tiles, follow the <a href="https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html">GSI terms of use</a> and the Survey Act of Japan.</li>
+<li>The results are computed from DEMs for reconnaissance and can differ from the actual site. Check them in the field.</li>
+<li>The slope colour classes and the r.watershed settings for catchments (MFD, convergence 5) are taken from the original MORIZON, the forest zoning support tool of the Forestry Agency of Japan (Copyright (C) 2021 MIERUNE Inc.); no code of the original MORIZON is used.</li>
+<li>CS立体図 (CS Map) is a terrain visualization method proposed by Nagano Prefecture Forestry Research Center.</li>
+<li>The plugin is provided without warranty; the author takes no responsibility for any result of its use.</li>
+<li>License: GNU General Public License v2 or later.</li>
+</ul>
+<h3 id="en-screen-credits">Sources for the screenshots</h3>
+<p>The screenshot shows real French data displayed in QLAE. Elevation: IGN LiDAR HD MNT 0.5 m (© IGN, Licence Ouverte / Open Licence, Etalab 2.0). Base map: GSI tiles (Geospatial Information Authority of Japan). The catchments, slope and hillshade are derived from the elevation data using QLAE.</p>
+</section>
+</div>
+</main>
+<div class="toc-bar" id="toc-bar"><div class="toc-bar-inner"><button aria-expanded="false" class="toc-bar-toggle" type="button"></button><div class="toc-bar-body"><div></div></div></div></div>
+<dialog class="shot" id="shot"><img alt="" id="shot-img"/><p id="shot-caption"></p><p class="shot-credits" id="shot-credits"></p></dialog>
+<script>
+    (function () {
+      var dialog = document.getElementById('shot');
+      if (!dialog || typeof dialog.showModal !== 'function') return;  // the link opens the image
+      var img = document.getElementById('shot-img');
+      var caption = document.getElementById('shot-caption');
+      var credits = document.getElementById('shot-credits');
+      document.addEventListener('click', function (event) {
+        var link = event.target.closest && event.target.closest('.shot-link');
+        if (!link) return;
+        event.preventDefault();
+        img.src = link.getAttribute('href');
+        img.alt = caption.textContent = link.getAttribute('data-caption') || '';
+        // The screenshots' credits (the paragraph under their heading).
+        var heading = document.getElementById(link.getAttribute('data-credits') || '');
+        var text = heading && heading.nextElementSibling;
+        credits.textContent = text ? text.textContent : '';
+        dialog.showModal();
+      });
+      // A click on the picture or outside it closes; so does Esc.
+      dialog.addEventListener('click', function () { dialog.close(); });
+    })();
+    // The contents: once its box is out of view, a bar slides in at the top
+    // and opens to show them.
+    (function () {
+      var bar = document.getElementById('toc-bar');
+      var toggle = bar.querySelector('.toc-bar-toggle');
+      var body = bar.querySelector('.toc-bar-body > div');
+      function nav() {
+        var content = document.getElementById(document.documentElement.lang === 'en' ? 'content-en' : 'content-ja');
+        return content && content.querySelector('nav');
+      }
+      function setOpen(open) {
+        bar.classList.toggle('open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+      function build() {
+        var box = nav();
+        if (!box) return;
+        toggle.textContent = box.querySelector('h2').textContent;
+        body.innerHTML = '';
+        body.appendChild(box.querySelector('ol').cloneNode(true));
+        update();
+      }
+      function update() {
+        var box = nav();
+        var out = !!box && box.getBoundingClientRect().bottom < 0;
+        bar.classList.toggle('shown', out);
+        if (!out) setOpen(false);
+      }
+      toggle.addEventListener('click', function () { setOpen(!bar.classList.contains('open')); });
+      // A chapter chosen: the list closes.
+      body.addEventListener('click', function (event) {
+        if (event.target.closest('a')) setOpen(false);
+      });
+      window.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', update);
+      window.addEventListener('hashchange', function () { setTimeout(build, 0); });
+      window.addEventListener('load', build);
+      build();
+    })();
     function getLang() {
-      var hash = window.location.hash.replace('#', '');
-      if (hash.indexOf('lang=en') >= 0) return 'en';
-      if (hash.indexOf('lang=ja') >= 0) return 'ja';
-      var languages = navigator.languages && navigator.languages.length
-        ? navigator.languages
-        : [navigator.language || navigator.userLanguage || ''];
+      var hash = window.location.hash.slice(1);
+      if (/^(lang=en|en-)/.test(hash)) return 'en';
+      if (/^(lang=ja|ja-)/.test(hash)) return 'ja';
+      var languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
       for (var i = 0; i < languages.length; i++) {
-        var language = String(languages[i] || '').toLowerCase();
+        var language = String(languages[i]).toLowerCase();
         if (language.indexOf('ja') === 0) return 'ja';
         if (language.indexOf('en') === 0) return 'en';
       }
       return 'en';
     }
     function applyLang(lang) {
-      document.getElementById('content-ja').style.display = (lang === 'ja') ? '' : 'none';
-      document.getElementById('content-en').style.display = (lang === 'en') ? '' : 'none';
+      document.getElementById('content-ja').style.display = lang === 'ja' ? '' : 'none';
+      document.getElementById('content-en').style.display = lang === 'en' ? '' : 'none';
       document.documentElement.lang = lang;
-      document.querySelectorAll('[data-ja]').forEach(function (el) { el.style.display = (lang === 'ja') ? '' : 'none'; });
-      document.querySelectorAll('[data-en]').forEach(function (el) { el.style.display = (lang === 'en') ? '' : 'none'; });
+      document.querySelectorAll('[data-ja]').forEach(function (el) { el.style.display = lang === 'ja' ? '' : 'none'; });
+      document.querySelectorAll('[data-en]').forEach(function (el) { el.style.display = lang === 'en' ? '' : 'none'; });
+    }
+    function showHash() {
+      applyLang(getLang());
+      // An address naming a chapter (a link from elsewhere): go there once,
+      // then keep only the language, so reloading does not jump back.
+      var hash = window.location.hash.slice(1);
+      var target = /^(ja|en)-/.test(hash) && document.getElementById(hash);
+      if (target) {
+        target.scrollIntoView();
+        history.replaceState(null, '', '#lang=' + document.documentElement.lang);
+      }
+    }
+    function currentSection() {
+      var content = document.getElementById(document.documentElement.lang === 'en' ? 'content-en' : 'content-ja');
+      var found = null;
+      content.querySelectorAll('section[id]').forEach(function (section) {
+        if (section.getBoundingClientRect().top <= 60) found = section;
+      });
+      return found;
     }
     function toggleLang() {
-      var next = (getLang() === 'ja') ? 'en' : 'ja';
+      // The same chapter in the other language.
+      var section = currentSection();
+      var next = document.documentElement.lang === 'ja' ? 'en' : 'ja';
       window.location.hash = 'lang=' + next;
-      applyLang(next);
+      showHash();
+      var other = section && document.getElementById(section.id.replace(/^(ja|en)-/, next + '-'));
+      if (other) other.scrollIntoView({ behavior: 'instant' });
     }
-    applyLang(getLang());
-  </script>
+    // Links within the page move to the chapter without changing the address.
+    document.addEventListener('click', function (event) {
+      var link = event.target.closest && event.target.closest('a[href^="#"]');
+      if (!link || link.classList.contains('shot-link')) return;
+      var target = document.getElementById(link.getAttribute('href').slice(1));
+      if (!target) return;
+      event.preventDefault();
+      target.scrollIntoView();
+    });
+    window.addEventListener('hashchange', showHash);
+    showHash();
+</script>
 </body>
 </html>
+

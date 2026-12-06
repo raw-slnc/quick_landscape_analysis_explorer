@@ -136,22 +136,17 @@ class LayerVisibilityButton(QToolButton):
         self._applied = False
         self.setCheckable(True)
         self.setAutoRaise(True)
+        # Rich text (<p>), so the tooltip wraps instead of running across
+        # the screen.
         self.setToolTip(
-            tr(
-                "Turns the layer on or off in the QGIS layer panel while this "
-                'window is in front of the QGIS main window (turning it '
-                'on also '
-                'turns on its groups); back in the main window, the '
-                'layer panel '
-                "is as before. Going to another application changes nothing. "
-                'A layer is on when chosen; the choice is kept in the '
-                'project. '
-                "Only layers that are on are drawn in the preview.",
-                "このウィンドウがQGISのメインウィンドウより前にある間、レイヤーパネルで"
-                "レイヤーの表示をオン／オフします（オンにすると親グループもオン）。"
-                "メインウィンドウに移ると元に戻ります。他のアプリに移っても変わりません。"
-                "レイヤーを選ぶとオンになり、オン／オフはプロジェクトに記録されます。"
-                "オンのレイヤーだけプレビューに描きます。",
+            "<p>{}</p>".format(
+                tr(
+                    "Shows or hides the layer in the preview (in the layer "
+                    "panel while this window is in front; back in the QGIS "
+                    "main window, as before).",
+                    "プレビューにこのレイヤーを表示／非表示します（この画面が前にある間"
+                    "だけレイヤーパネルも切り替え、QGISのメイン画面に戻ると元に戻ります）。",
+                )
             )
         )
         self.clicked.connect(self._clicked)
@@ -290,6 +285,27 @@ class LayerVisibilityButton(QToolButton):
                 node.setItemVisibilityChecked(False)
         finally:
             LayerVisibilityButton._changingNow -= 1
+
+    @staticmethod
+    def beginPluginChange():
+        """Changes to the layer panel made by the plugin from here on are
+        not the user's (see _panel_changed); end with endPluginChange."""
+        LayerVisibilityButton._changingNow += 1
+
+    @staticmethod
+    def endPluginChange():
+        LayerVisibilityButton._changingNow -= 1
+
+    def keep(self, nodes):
+        """These layer-tree nodes are set by analysis management (the main
+        map shows what the preview shows): their earlier state is not given
+        back."""
+        kept = {sip.unwrapinstance(node) for node in nodes}
+        self._changed = [
+            (item, earlier)
+            for item, earlier in self._changed
+            if sip.isdeleted(item) or sip.unwrapinstance(item) not in kept
+        ]
 
     def _revert(self):
         changed, self._changed = self._changed, []
