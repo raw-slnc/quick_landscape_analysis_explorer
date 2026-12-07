@@ -25,17 +25,18 @@ from .layer_combo import LayerTreeOrderComboBox, add_layer_choice
 
 
 _LAYER_ID_ROLE = Qt.ItemDataRole.UserRole + 1
-# The analysis orthophoto (there for the base map): its tick is the base
-# map's on/off, not one of the analysis layers' ticks (see setBaseMapState).
-_BASE_MAP_ONLY_ROLE = Qt.ItemDataRole.UserRole + 2
+# An analysis orthophoto's item: drawn under the other ticked layers.
+_ORTHOPHOTO_ROLE = Qt.ItemDataRole.UserRole + 2
 # A group in the analysis's layer group made by a regional analysis (the
 # route of a country file, terrain/sources/) carries this custom property:
 # it is listed in the right-hand column.
 REGIONAL_GROUP_PROPERTY = "qlae/regional"
-# A regional layer that is there for the base map (an orthophoto): in the
-# layer panel in the basic Data group, not drawn; in analysis management in
-# the right-hand column under Data, without a tick box.
-BASE_MAP_ONLY_PROPERTY = "qlae/base_map_only"
+# A regional orthophoto: in the layer panel in the basic Data group; in
+# analysis management in the right-hand column under Data, ticked like the
+# others, and drawn in the preview under the other ticked layers, right above
+# the base map. (The key keeps its old name: until 0.4.1 the orthophoto was
+# shown only as the base map, and saved projects carry it.)
+ORTHOPHOTO_PROPERTY = "qlae/base_map_only"
 # A regional layer kept in the analysis's Data group (the DSM, the
 # orthophotos): listed in the right-hand column under Data.
 REGIONAL_DATA_PROPERTY = "qlae/regional_data"
@@ -82,9 +83,6 @@ class AnalysisManagementPanel(QWidget):
     exitRequested = pyqtSignal()
     renameRequested = pyqtSignal()
     layersChanged = pyqtSignal()
-    # The analysis orthophoto chosen as the base map was ticked or unticked:
-    # (layer ID, on).
-    baseMapToggled = pyqtSignal(str, bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -315,8 +313,8 @@ class AnalysisManagementPanel(QWidget):
             self._updating = False
 
     def checkedLayerIds(self):
-        """Checked layer IDs from top to bottom (not the analysis
-        orthophoto: it is drawn as the base map)."""
+        """Checked layer IDs from top to bottom: the analysis orthophotos
+        last (they are drawn under the others, like a base map)."""
 
         return self._layer_ids(checked_only=True)
 
@@ -325,24 +323,29 @@ class AnalysisManagementPanel(QWidget):
 
     def _layer_ids(self, checked_only):
         ids = []
+        orthophotos = []
 
         def walk(item):
             for index in range(item.childCount()):
                 child = item.child(index)
                 layer_id = child.data(0, _LAYER_ID_ROLE)
                 if layer_id:
-                    if not checked_only or (
-                        child.checkState(0) == Qt.CheckState.Checked
-                        and not child.data(0, _BASE_MAP_ONLY_ROLE)
+                    if (
+                        not checked_only
+                        or child.checkState(0) == Qt.CheckState.Checked
                     ):
-                        ids.append(layer_id)
+                        if child.data(0, _ORTHOPHOTO_ROLE):
+                            orthophotos.append(layer_id)
+                        else:
+                            ids.append(layer_id)
                 else:
                     walk(child)
 
-        # The regional analysis is drawn over the basic one.
+        # The regional analysis is drawn over the basic one, the orthophotos
+        # under both.
         walk(self.regionalTree.invisibleRootItem())
         walk(self.layerTree.invisibleRootItem())
-        return ids
+        return ids + orthophotos
 
     def _add_children(self, parent_item, group, checked_ids):
         for node in group.children():
@@ -376,26 +379,19 @@ class AnalysisManagementPanel(QWidget):
                 layer = node.layer()
                 if layer.customProperty(
                     REGIONAL_DATA_PROPERTY
-                ) or layer.customProperty(BASE_MAP_ONLY_PROPERTY):
+                ) or layer.customProperty(ORTHOPHOTO_PROPERTY):
                     # Regional data (the DSM, the orthophotos): in the layer
                     # panel in the basic Data group, but it belongs to the
                     # regional analysis: listed in the right-hand column
-                    # under Data. The orthophotos are there for the base map:
-                    # their tick is the base map's on/off, usable while the
-                    # orthophoto is the base map (see setBaseMapState).
+                    # under Data. The orthophotos are drawn under the other
+                    # ticked layers (see checkedLayerIds).
                     item = QTreeWidgetItem(
                         self._regional_data_item(), [layer.name()]
                     )
                     item.setData(0, _LAYER_ID_ROLE, layer.id())
-                    if layer.customProperty(BASE_MAP_ONLY_PROPERTY):
-                        item.setData(0, _BASE_MAP_ONLY_ROLE, True)
-                        item.setFlags(
-                            (item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                            & ~Qt.ItemFlag.ItemIsEnabled
-                        )
-                        item.setCheckState(0, Qt.CheckState.Unchecked)
-                        item.setToolTip(0, _base_map_tip())
-                        continue
+                    if layer.customProperty(ORTHOPHOTO_PROPERTY):
+                        item.setData(0, _ORTHOPHOTO_ROLE, True)
+                        item.setToolTip(0, _orthophoto_tip())
                     item.setFlags(
                         item.flags() | Qt.ItemFlag.ItemIsUserCheckable
                     )
@@ -437,45 +433,9 @@ class AnalysisManagementPanel(QWidget):
                 return root.child(index)
         return QTreeWidgetItem(root, [title])
 
-    def setBaseMapState(self, layer_id, on):
-        """The base map's state: the analysis orthophoto ``layer_id`` (or
-        None for another base map) and its on/off. That orthophoto's tick
-        can be used and shows the on/off; the others are unticked and
-        cannot be used."""
-
-        self._updating = True
-        try:
-            for item in self._base_map_items():
-                current = item.data(0, _LAYER_ID_ROLE) == layer_id
-                flags = item.flags()
-                item.setFlags(
-                    flags | Qt.ItemFlag.ItemIsEnabled
-                    if current
-                    else flags & ~Qt.ItemFlag.ItemIsEnabled
-                )
-                item.setCheckState(
-                    0,
-                    Qt.CheckState.Checked
-                    if current and on
-                    else Qt.CheckState.Unchecked,
-                )
-        finally:
-            self._updating = False
-
-    def _base_map_items(self):
-        root = self.regionalTree.invisibleRootItem()
-        for item in self._layer_items(root, base_map_only=True):
-            yield item
-
     def _item_changed(self, item, column):
         del column
         if self._updating or not item.data(0, _LAYER_ID_ROLE):
-            return
-        if item.data(0, _BASE_MAP_ONLY_ROLE):
-            self.baseMapToggled.emit(
-                item.data(0, _LAYER_ID_ROLE),
-                item.checkState(0) == Qt.CheckState.Checked,
-            )
             return
         if item.checkState(0) == Qt.CheckState.Checked:
             self._untick_excluded(item.data(0, _LAYER_ID_ROLE))
@@ -557,21 +517,18 @@ class AnalysisManagementPanel(QWidget):
         finally:
             self._updating = False
 
-    def _layer_items(self, parent, base_map_only=False):
-        """The analysis layers' items; with ``base_map_only``, the analysis
-        orthophotos' instead (they are never one of an exclusive pair)."""
+    def _layer_items(self, parent):
+        """The analysis layers' items."""
         for index in range(parent.childCount()):
             child = parent.child(index)
             if child.data(0, _LAYER_ID_ROLE):
-                if bool(child.data(0, _BASE_MAP_ONLY_ROLE)) == base_map_only:
-                    yield child
+                yield child
             else:
-                yield from self._layer_items(child, base_map_only)
+                yield from self._layer_items(child)
 
 
-def _base_map_tip():
+def _orthophoto_tip():
     return tr(
-        "Shown as the base map: can be turned on or off here while it is "
-        "chosen as the base map.",
-        "ベースマップとして表示します。ベースマップに選んでいる間、ここでオン／オフできます。",
+        "Drawn under the other ticked layers, right above the base map.",
+        "チェックしたほかのレイヤーの下、ベースマップのすぐ上に描きます。",
     )

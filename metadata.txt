@@ -3,7 +3,7 @@ name=Quick Landscape Analysis Explorer
 qgisMinimumVersion=3.44
 qgisMaximumVersion=4.99
 description=Makes terrain maps of an area from local or downloaded DEMs, saves each analysis as a portable ZIP, and exports the preview as a GeoPDF, image or print layout, and the analysis files as layers.
-version=0.4.1
+version=0.4.2
 author=Hideharu Masai
 email=hideharumasai@void.mints.ne.jp
 repository=https://github.com/raw-slnc/quick_landscape_analysis_explorer
@@ -11,6 +11,7 @@ tracker=https://github.com/raw-slnc/quick_landscape_analysis_explorer/issues
 homepage=https://github.com/raw-slnc/quick_landscape_analysis_explorer
 about=Quick Landscape Analysis Explorer makes hillshade, slope, CS Map, contour and catchment layers for a polygon area or the preview extent. The DEM comes from a local file or is downloaded from GSI elevation tiles (Japan), VIRTUAL SHIZUOKA (Shizuoka), Nagano Prefecture open data, Gifu Prefecture elevation grids, AHN4 (Netherlands), IGN LiDAR HD (France), Rhineland-Palatinate and Bavaria DGM1 (Germany), LINZ (New Zealand) or AWS Terrain Tiles (global). Each analysis is saved as one portable ZIP beside the QGIS project. What the A-series preview shows can be exported as a GeoPDF with separate layers, an image or a print layout, and the analysis files as styled layers, from which a print layout can also be made later. Catchments use GRASS r.watershed where available, otherwise the plugin's own computation. English user interface with a Japanese language switch.
 changelog=
+    0.4.2 - [CRITICAL FIX] Fixed the tree species layer of Germany's regional analysis not being created in some areas. Regional analysis for Japan: with GSI DEM1A 1 m it adds the Forestry Agency's national forest resource mesh (全国森林資源メッシュ, 20 m cells), coloured by species in KAWAI STYLE with thin lines where a cell has more than one species, and a legend PDF; with VIRTUAL SHIZUOKA it adds the newest VS orthophoto, kept for reuse. The orthophotos of the regional analyses are now ticked in Analysis management like the other layers and drawn under them, without choosing them as the base map. Updated the manual.
     0.4.1 - Layer visibility changes in Analysis management now also apply to the QGIS layer panel. Analysis layers selected as the base map remain selected after adding a GeoPDF or renaming the analysis. Improved stability when the analysis ZIP is updated. Reorganised the manual. Catchment boundaries are thinner in new analyses, with small UI and source-credit updates.
     0.4.0 - [IMPORTANT] Added Regional analysis for Germany and France: CS Valley and valley flow, the forest data of each country (tree species and canopy cover loss from DLR, the Bavarian forest function map, BD Forêt v2 and ONF public forests) and the orthophoto for the base map. Published data comes with a legend PDF, written beside the GeoPDF. The preview extent is now the default analysis area. Added 1:20,000 to the paper scales. Small UI adjustments.
     0.3.2 - [IMPORTANT] Added Gifu Prefecture elevation grids as a DEM source. Improved Nagano DEM downloads. The preview always shows the coverage of the regional sources. Added a paper scale chooser and the area in view. Improved the interpolation of the DEM for 3D viewing.

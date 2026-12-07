@@ -63,6 +63,49 @@ FOREST_TYPES = (
     ("Lande", "#ffe6bf"),
     ("Formation herbacée", "#fff9a5"),
 )
+# The forest types in Japanese, for the legend in the Japanese window (the
+# English window keeps IGN's French): "French / Japanese" labels
+# (dialog.py: _label_in_language). Fermée: closed (crown cover 40% and
+# more), ouverte: open (10 to 40%).
+FOREST_TYPES_JA = {
+    "Forêt fermée sans couvert arboré": "閉鎖林：樹木の被覆なし",
+    "Forêt fermée de feuillus purs en îlots": "閉鎖林：広葉樹の純林（小団地）",
+    "Forêt fermée de chênes décidus purs": "閉鎖林：落葉性ナラ類の純林",
+    "Forêt fermée de chênes sempervirents purs": "閉鎖林：常緑性ナラ類の純林",
+    "Forêt fermée de hêtre pur": "閉鎖林：ブナの純林",
+    "Forêt fermée de châtaignier pur": "閉鎖林：クリの純林",
+    "Forêt fermée de robinier pur": "閉鎖林：ニセアカシアの純林",
+    "Forêt fermée d'un autre feuillu pur": "閉鎖林：その他広葉樹の純林",
+    "Forêt fermée à mélange de feuillus": "閉鎖林：広葉樹の混交林",
+    "Forêt fermée de conifères purs en îlots": "閉鎖林：針葉樹の純林（小団地）",
+    "Forêt fermée de pin maritime pur": "閉鎖林：フランスカイガンショウの純林",
+    "Forêt fermée de pin sylvestre pur": "閉鎖林：ヨーロッパアカマツの純林",
+    "Forêt fermée de pin laricio ou pin noir pur":
+        "閉鎖林：コルシカマツまたはヨーロッパクロマツの純林",
+    "Forêt fermée de pin d'Alep pur": "閉鎖林：アレッポマツの純林",
+    "Forêt fermée de pin à crochets ou pin cembro pur":
+        "閉鎖林：モンタナマツ（ウンキナタ）またはスイスマツの純林",
+    "Forêt fermée d'un autre pin pur": "閉鎖林：その他マツの純林",
+    "Forêt fermée à mélange de pins purs": "閉鎖林：マツ類の混交林",
+    "Forêt fermée de sapin ou épicéa": "閉鎖林：モミまたはトウヒ",
+    "Forêt fermée de mélèze pur": "閉鎖林：カラマツの純林",
+    "Forêt fermée de douglas pur": "閉鎖林：ダグラスファーの純林",
+    "Forêt fermée à mélange d'autres conifères": "閉鎖林：その他針葉樹の混交林",
+    "Forêt fermée d'un autre conifère pur autre que pin":
+        "閉鎖林：マツ以外のその他針葉樹の純林",
+    "Forêt fermée à mélange de conifères": "閉鎖林：針葉樹の混交林",
+    "Forêt fermée à mélange de feuillus prépondérants et conifères":
+        "閉鎖林：広葉樹が主の針広混交林",
+    "Forêt fermée à mélange de conifères prépondérants et feuillus":
+        "閉鎖林：針葉樹が主の針広混交林",
+    "Forêt ouverte sans couvert arboré": "疎林：樹木の被覆なし",
+    "Forêt ouverte de feuillus purs": "疎林：広葉樹の純林",
+    "Forêt ouverte de conifères purs": "疎林：針葉樹の純林",
+    "Forêt ouverte à mélange de feuillus et conifères": "疎林：針広混交林",
+    "Peupleraie": "ポプラ植林地",
+    "Lande": "荒れ地（ヒース）",
+    "Formation herbacée": "草地",
+}
 _CONIFER_WORDS = ("conif", "pin", "sapin", "épicéa", "mélèze", "douglas")
 ONF_COLORS = {"OUI": "#83bca9", "NON": "#c5b3a8"}
 PARCEL_COLOR = "#000000"
@@ -202,7 +245,11 @@ def _forest_types_style(path, qml_path, present):
     from qgis.core import QgsCategorizedSymbolRenderer, QgsRendererCategory
 
     categories = [
-        QgsRendererCategory(name, _hatched(color, _angle(name)), name)
+        QgsRendererCategory(
+            name, _hatched(color, _angle(name)),
+            "{} / {}".format(name, FOREST_TYPES_JA[name])
+            if name in FOREST_TYPES_JA else name,
+        )
         for name, color in FOREST_TYPES
         if name in present
     ]

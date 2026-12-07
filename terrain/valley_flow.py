@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Valley flow: the area draining through each cell by multiple flow
-direction (MFD), for the valley flow of Japan's regional analysis
-(terrain/sources/japan_regional.py).
+direction (MFD), for the valley flow of the regional analyses
+(terrain/sources/cs_valley.py).
 
 1. Depressions are filled (priority flood with a tiny rise across flats,
    Barnes et al. 2014), so the flow goes on through pits and flats.

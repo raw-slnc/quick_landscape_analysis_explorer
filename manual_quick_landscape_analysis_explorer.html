@@ -82,6 +82,7 @@
       background: var(--panel);
     }
     .point b { display: block; margin-bottom: 6px; color: #2d5a30; }
+    .in-zip { text-align: center; color: #c00000; }
     .swatch { display: inline-block; width: 1em; height: 1em; margin-right: 0.35em; vertical-align: -0.12em; border: 1px solid #bbb; }
     .country {
       margin-top: 16px;
@@ -189,7 +190,7 @@
 <ol class="steps">
 <li>
 <h3>QGISプロジェクトを保存し、QLAEを開く</h3>
-<p>QGISで対象の場所を表示し、プロジェクトを保存します。「プラグイン」メニューの「Quick Landscape Analysis Explorer」から「Quick Landscape Analysis Explorer（地形予察）」を開きます。ツールバーのアイコンからも開けます。左に地図プレビュー、右に設定欄が表示されます。英語表示のときは下端の「Language: English」で日本語に切り替えます。</p>
+<p>QGISで対象の場所を表示し、プロジェクトを保存します。「プラグイン」メニューの「Quick Landscape Analysis Explorer」から「Quick Landscape Analysis Explorer（地形予察）」を開きます。ツールバーのアイコンからも開けます。左に地図プレビュー、右に設定欄が表示されます。英語表示のときは下端の「Language: English」で日本語に切り替えます。解析のレイヤー名と凡例の名前は、解析を読み込むときの言語になります（切り替えた後は、「解析結果」の一覧から読み込み直すとその言語になります）。外国の公開データの凡例は、英語表示では提供元の言語（オランダ語・ドイツ語・フランス語）、日本語表示では日本語訳です。日本のデータは、英語表示では英語訳です。</p>
 </li>
 <li>
 <h3>解析したい場所を紙面に収める</h3>
@@ -366,7 +367,7 @@
 </li>
 <li>
 <h3>背景や調査情報を重ねる</h3>
-<p>「ベースマップ」「オーバーレイ」はプロジェクトのレイヤーから選びます。さらに重ねたい林班や道路などは「オプショナル1・2」で選びます。地域解析で取得したオルソフォトは背景用です。「ベースマップ」で選ぶと表示されます。選択欄の隣の表示ボタンやQGISレイヤーパネルで非表示になっていないかも確認してください。</p>
+<p>「ベースマップ」「オーバーレイ」はプロジェクトのレイヤーから選びます。さらに重ねたい林班や道路などは「オプショナル1・2」で選びます。地域解析で取得したオルソフォトは、解析管理でチェックすると、チェックしたほかのレイヤーの下（ベースマップのすぐ上）に描かれます。選択欄の隣の表示ボタンやQGISレイヤーパネルで非表示になっていないかも確認してください。</p>
 </li>
 <li>
 <h3>用紙を決めて書き出しへ進む</h3>
@@ -554,14 +555,16 @@
 </li>
 <li>
 <h3>公開データやオルソフォトを使う</h3>
-<p>オルソフォトはベースマップに選んでから表示します。ドイツ・フランスの公開データをGeoPDFに描いた場合は、同じフォルダに書き出される凡例PDFも確認してください。配布・利用時は下記の各出典と条件を確認します。</p>
+<p>オルソフォトは解析管理でチェックすると表示されます。公開データをGeoPDFに描いた場合は、同じフォルダに書き出される凡例PDFも確認してください。配布・利用時は下記の各出典と条件を確認します。</p>
 </li>
 </ol>
 <h3>表示される条件と共通の挙動</h3>
-<p>地域解析のある国では、プレビューがその国にある間、「3. 解析」のチェックの下に「地域」が出ます（DEM の取得元を選ぶまで灰色、初期はオン）。基本解析と一緒に実行し、同じ解析 ZIP（<code>regional/</code>）に入ります。レイヤーは最初は非表示で、解析管理の右の列（地域）に並びます。ベースマップ用のオルソフォトは、ベースマップに選んでいる間だけ、解析管理のチェックでオン／オフできます（ベースマップの表示と連動）。選んでいないときは灰色でオフです。地域解析のない国の対応は、予定もなく、ないとも決めていません。</p>
+<p>地域解析のある国では、プレビューがその国にある間、「3. 解析」のチェックの下に「地域」が出ます（DEM の取得元を選ぶまで灰色、初期はオン）。基本解析と一緒に実行し、同じ解析 ZIP（<code>regional/</code>）に入ります。レイヤーは最初は非表示で、解析管理の右の列（地域）に並びます。オルソフォトもほかのレイヤーと同じくチェックでオン／オフします。プレビューでは、チェックしたほかのレイヤーの下、ベースマップのすぐ上に描きます。レイヤーパネルでの位置は解析のデータグループ（DEM の上）のままです。</p>
+<p class="in-zip">公開データを描いた GeoPDF を書き出すと、その凡例 PDF を GeoPDF と同じフォルダに書き出します。凡例 PDF は解析 ZIP にも含めてあります。</p>
 <div class="country">
 <h3>日本</h3>
-<p>使える DEM 取得元：VIRTUAL SHIZUOKA、国土地理院 DEM1A 1 m、長野県の 0.5 m DEM（砂防課・林務部）、岐阜県のグリッド標高データ。ほかの取得元ではチェックが灰色になります。どちらも試作です。</p>
+<p>使える DEM 取得元：VIRTUAL SHIZUOKA、国土地理院 DEM1A 1 m、長野県の 0.5 m DEM（砂防課・林務部）、岐阜県のグリッド標高データ。ほかの取得元ではチェックが灰色になります。</p>
+<p>地図（解析管理の 地域・解析）：CS Valley（ゲート高・低）と沢の成立（MFD）。どちらも試作です。</p>
 <table>
 <tr><th>CS Valley（ゲート高・低）</th><td>CS立体図のうち、沢・湧水・窪地など凹んで見える所（CS立体図が青く塗る所）だけを残し、ほかは薄くしたもの。ゲートが高いほど、強い凹みだけを残します。CS立体図とは排他です。</td>
 </tr>
@@ -573,7 +576,23 @@
               <br/>0.1 ha 以下は描きません。段階の分け目は仮置きです。解析の枠の DEM だけで計算するので、枠より上流の面積は数えません。</td>
 </tr>
 </table>
-<p class="muted">出典：新しいデータは使いません。解析の DEM（選んだ取得元。上の「3. DEMを選ぶ」の提供・ライセンス）から作ります。</p>
+<p>公開データ（解析管理の 地域・公開データ）：国土地理院 DEM1A 1 m のときだけ。解析の枠の範囲を取得します。乗算・不透明度 40％ で描くので、下の地形が透けて見えます。スタイルは普通の QGIS のスタイルで、変えられます。</p>
+<table>
+<tr><th>全国森林資源メッシュ（林野庁）</th><td>国有林と地域森林計画の対象の民有林の 20 m のマス。属性は公開されたとおり（林種、森林簿樹種1〜3、林齢、森林簿年月日、樹冠高、レーザ解析樹種、立木密度、平均標高、計測年月日。データの無い列は空）で、2 つを足します。
+              <br/>・塗りの樹種：森林簿樹種1（森林簿は樹種を面積の多い順に並べ、割合の数字は無いため）。森林簿が無いマスはレーザ解析樹種。
+              <br/>・樹種の数：森林簿樹種1〜3 とレーザ解析樹種で数えた樹種の数（レーザの「その他N」「その他L」は「その他針葉樹」「広葉樹」として数えます）。
+              <br/>塗り分けは KAWAI STYLE（作者が実務で慣習的に使ってきた配色で、公式の区分ではありません）：
+              <br/><span class="swatch" style="background:#ff9e17"></span>スギ <span class="swatch" style="background:#fafaaf"></span>ヒノキ類（① 主流）
+              <br/><span class="swatch" style="background:#ff2323"></span>マツ類・その他針葉樹 <span class="swatch" style="background:#e93a34"></span>カラマツ・エゾマツ <span class="swatch" style="background:#d2536a"></span>トドマツ（② 準主流の針葉樹）
+              <br/><span class="swatch" style="background:#cb5cb7"></span>ヒバ（③ 第三次） <span class="swatch" style="background:#31e1c1"></span>広葉樹（④） <span class="swatch" style="background:#1ce611"></span>タケ（⑤） <span class="swatch" style="background:#2323ff"></span>クヌギ（⑥）
+              <br/><span class="swatch" style="background:#aaaaaa"></span>伐採跡地・新植地・針広混交林・その他（⑦ 特殊な分類）
+              <br/><span class="swatch" style="background:#ffffff"></span>上記以外の樹種（データの更新で樹種名が変わった・増えた場合。灰色の輪郭）
+              <br/>1 マスに樹種が複数あれば、塗りの上に黒の細い線：2 種は斜線、3 種は網目、4 種は点。
+              <br/>森林簿と航空レーザ解析をもとにした、それぞれの整備時点（森林簿年月日・計測年月日）の情報です。現況ではなく誤差もあり、所有・境界・面積を証明するものではありません。</td>
+</tr>
+</table>
+<p>データ（解析管理の 地域・データ）：VIRTUAL SHIZUOKA のときだけ、オルソ画像（VIRTUAL SHIZUOKA、最新の年度、ほかのレイヤーの下に描く）。プレビューの範囲（GeoPDF の範囲）のタイルを取得し、DEM と同じ保存先に残して次から使い回します。0.2 m（2022 年度の場所は 0.25 m）。取得する枚数に上限はありません。プレビューが広いと、初回は時間がかかり、容量も大きくなります（A3 の 1:20,000 で 400 m × 300 m のタイル約 420 枚、約 2 GB）。取得中は「状態」に、取得した枚数と受信量が出ます。</p>
+<p class="muted">出典：CS Valley・沢の成立は新しいデータを使わず、解析の DEM（選んだ取得元。上の「3. DEMを選ぶ」の提供・ライセンス）から作ります。全国森林資源メッシュ（林野庁、公共データ利用規約（PDL1.0）、ベクトルタイルからマスを組み直し・範囲で切り出し・樹種の数を追加）、オルソ画像（静岡県 VIRTUAL SHIZUOKA、CC BY 4.0、範囲で切り出し・解像度を変更）。</p>
 </div>
 <div class="country">
 <h3>オランダ</h3>
@@ -588,7 +607,7 @@
 <tr><th>BRO 地形分類図</th><td>BRO Geomorfologische kaart 1:50,000。初回だけ全国分（約 213 MB）を取得して残し、解析ごとに範囲の分だけを使います。</td>
 </tr>
 </table>
-<p>データ（解析管理の 地域・データ）：DEM（穴埋め）、DSM、ベースマップ用のオルソフォトとカラー赤外オルソフォト（最新の年）。</p>
+<p>データ（解析管理の 地域・データ）：DEM（穴埋め）、DSM、オルソフォトとカラー赤外オルソフォト（最新の年、ほかのレイヤーの下に描く）。</p>
 <p class="muted">出典：AHN4 DTM・DSM（Rijkswaterstaat / PDOK、CC0）、BRO Geomorfologische kaart（PDOK、CC0）、オルソフォト（Beeldmateriaal.nl（PDOK）、CC BY 4.0）。国の輪郭：Bestuurlijke Gebieden（Kadaster、CC BY 4.0）。</p>
 </div>
 <div class="country">
@@ -604,8 +623,7 @@
 <tr><th>森林機能図（バイエルン）</th><td>バイエルン DGM1 のときだけ。州の森林行政の Waldfunktionskarte。機能ごとのレイヤー（土壌保護林・休養林・雪崩防止林など）で、ポリゴンは切らずにそのままです。</td>
 </tr>
 </table>
-<p>データ（解析管理の 地域・データ）：ベースマップ用のオルソフォト（ラインラント＝プファルツ DOP20、バイエルン DOP40）。プレビューの範囲（GeoPDF の範囲）を取得します。</p>
-<p>公開データを描いた GeoPDF を書き出すと、その凡例 PDF を GeoPDF と同じフォルダに書き出します。</p>
+<p>データ（解析管理の 地域・データ）：オルソフォト（ラインラント＝プファルツ DOP20、バイエルン DOP40、ほかのレイヤーの下に描く）。プレビューの範囲（GeoPDF の範囲）を取得します。</p>
 <p class="muted">出典：Tree Species Germany 2022（DLR、CC BY 4.0、範囲で切り出しポリゴン化）、Waldfunktionskarte（Bayerische Forstverwaltung、CC BY-SA 4.0、範囲で切り出し）、オルソフォト DOP20（LVermGeo RLP、dl-de/by-2-0）、DOP40（Bayerische Vermessungsverwaltung、CC BY 4.0）。</p>
 </div>
 <div class="country">
@@ -619,8 +637,7 @@
 <tr><th>国有林・市町村有林など・林班（ONF）</th><td>ONF の公有林（国有林と、それ以外の公有林）と林班。この 3 つは、解析管理でどれか 1 つを選びます。</td>
 </tr>
 </table>
-<p>データ（解析管理の 地域・データ）：ベースマップ用のオルソフォト（IGN BD ORTHO）。プレビューの範囲（GeoPDF の範囲）を取得します。</p>
-<p>公開データを描いた GeoPDF を書き出すと、その凡例 PDF を GeoPDF と同じフォルダに書き出します。</p>
+<p>データ（解析管理の 地域・データ）：オルソフォト（IGN BD ORTHO、ほかのレイヤーの下に描く）。プレビューの範囲（GeoPDF の範囲）を取得します。</p>
 <p class="muted">出典：BD Forêt® v2（IGN）、ONF 公有林・林班（ONF）、オルソフォト BD ORTHO®（IGN）。いずれも Licence Ouverte 2.0（Etalab）、公開データは範囲で切り出し。</p>
 </div>
 </section>
@@ -699,7 +716,7 @@
 <ol class="steps">
 <li>
 <h3>Save the QGIS project and open QLAE</h3>
-<p>Display your site in QGIS and save the project. In Plugins → Quick Landscape Analysis Explorer, open Quick Landscape Analysis Explorer, or use its toolbar icon. The preview appears on the left and the inputs on the right. Use the language button at the bottom to switch between English and Japanese.</p>
+<p>Display your site in QGIS and save the project. In Plugins → Quick Landscape Analysis Explorer, open Quick Landscape Analysis Explorer, or use its toolbar icon. The preview appears on the left and the inputs on the right. Use the language button at the bottom to switch between English and Japanese. The names of the analysis layers and of their legend entries are in the language set when the analysis is loaded (after a switch, load it again from Results for the other language). The legends of published data from abroad are in the publisher's language (Dutch, German, French) in English and translated in Japanese; Japanese data is translated into English in English.</p>
 </li>
 <li>
 <h3>Fit the site on the sheet</h3>
@@ -876,7 +893,7 @@
 </li>
 <li>
 <h3>Add a background and survey layers</h3>
-<p>Choose Base map and Overlay from the project layers. Use Optional 1 and 2 for additional compartments, roads or other information. An orthophoto fetched by a regional analysis is a background: choose it as the Base map to show it. Also check the visibility buttons beside the selectors and the QGIS layer panel if a chosen layer is hidden.</p>
+<p>Choose Base map and Overlay from the project layers. Use Optional 1 and 2 for additional compartments, roads or other information. An orthophoto fetched by a regional analysis, ticked in analysis management, is drawn under the other ticked layers (right above the base map). Also check the visibility buttons beside the selectors and the QGIS layer panel if a chosen layer is hidden.</p>
 </li>
 <li>
 <h3>Choose paper size, then export</h3>
@@ -1064,14 +1081,16 @@
 </li>
 <li>
 <h3>Use published data or orthophotos</h3>
-<p>Select an orthophoto as the Base map to display it. If a GeoPDF includes German or French published data, also check the legend PDF written beside it. Read the credits and terms below before distributing or using the results.</p>
+<p>Tick an orthophoto in analysis management to display it. If a GeoPDF includes published data, also check the legend PDF written beside it. Read the credits and terms below before distributing or using the results.</p>
 </li>
 </ol>
 <h3>Availability and shared behaviour</h3>
-<p>Where a country has one, a "Regional" check appears under the checks of "3. Analysis" while the preview is in that country (greyed until a DEM source is chosen; on by default). It runs with the basic analysis and is kept in the same analysis ZIP (<code>regional/</code>). Its layers are off at first and listed in the right-hand column (Regional) of analysis management. An orthophoto for the base map can be turned on or off with its tick in analysis management while it is chosen as the base map (it is the base map's on/off); otherwise it is greyed and off. For countries without one, future support is neither scheduled nor ruled out.</p>
+<p>Where a country has one, a "Regional" check appears under the checks of "3. Analysis" while the preview is in that country (greyed until a DEM source is chosen; on by default). It runs with the basic analysis and is kept in the same analysis ZIP (<code>regional/</code>). Its layers are off at first and listed in the right-hand column (Regional) of analysis management. An orthophoto is ticked on or off like the other layers. The preview draws it under the other ticked layers, right above the base map; in the layer panel it stays in the analysis's Data group (above the DEM).</p>
+<p class="in-zip">When a GeoPDF with published data in it is exported, the legend PDFs of that data are written beside the GeoPDF. The legend PDFs are also kept in the analysis ZIP.</p>
 <div class="country">
 <h3>Japan</h3>
-<p>For these DEM sources: VIRTUAL SHIZUOKA, GSI DEM1A 1 m, the Nagano 0.5 m DEMs (Sabo, Rinmu), and Gifu elevation grids; with another source the check is greyed. Both are prototypes.</p>
+<p>For these DEM sources: VIRTUAL SHIZUOKA, GSI DEM1A 1 m, the Nagano 0.5 m DEMs (Sabo, Rinmu), and Gifu elevation grids; with another source the check is greyed.</p>
+<p>Maps (Regional, Analysis in analysis management): CS Valley (Gate High, Low) and Valley flow (MFD), both prototypes.</p>
 <table>
 <tr><th>CS Valley (Gate High, Low)</th><td>The CS Map with only what it colours as hollows kept (streams, springs, hollows: what the CS Map draws blue), the rest faint. The higher the gate, the stronger a hollow must be to stay. Exclusive with each other and with the CS Map.</td>
 </tr>
@@ -1083,7 +1102,23 @@
               <br/>Up to 0.1 ha is not drawn. The stages are provisional. Computed on the analysis frame's DEM only: the area above the frame is not counted.</td>
 </tr>
 </table>
-<p class="muted">Source: no new data; made from the analysis DEM (the chosen source; see its provider and licence in 3. Choose a DEM).</p>
+<p>Published data (Regional, Published data in analysis management): with GSI DEM1A 1 m only, fetched over the analysis frame. It is drawn multiplied at 40% opacity, so the terrain under it shows through. Its style is an ordinary QGIS style and can be changed.</p>
+<table>
+<tr><th>National forest resource mesh (Forestry Agency)</th><td>The 20 m cells of the national forests and of the private forests in the regional forest plans. Their values as published (林種, 森林簿樹種1–3, 林齢, 森林簿年月日, 樹冠高, レーザ解析樹種, 立木密度, 平均標高, 計測年月日; a column without data is empty), with two added:
+              <br/>- 塗りの樹種 (the species coloured): 森林簿樹種1 (the register lists the species by share, without the shares); where there is no register, the laser's species.
+              <br/>- 樹種の数 (species in the cell): over 森林簿樹種1–3 and the laser's species (the laser's その他N and その他L are counted as その他針葉樹 and 広葉樹).
+              <br/>Coloured in KAWAI STYLE (the colours the author has long used in practice; not an official scheme):
+              <br/><span class="swatch" style="background:#ff9e17"></span>sugi <span class="swatch" style="background:#fafaaf"></span>hinoki (1 main)
+              <br/><span class="swatch" style="background:#ff2323"></span>pines, other conifers <span class="swatch" style="background:#e93a34"></span>larch, Ezo spruce <span class="swatch" style="background:#d2536a"></span>Todo fir (2 other main conifers)
+              <br/><span class="swatch" style="background:#cb5cb7"></span>hiba (3) <span class="swatch" style="background:#31e1c1"></span>broadleaves (4) <span class="swatch" style="background:#1ce611"></span>bamboo (5) <span class="swatch" style="background:#2323ff"></span>kunugi (6)
+              <br/><span class="swatch" style="background:#aaaaaa"></span>felled, newly planted, mixed, other (7 other land)
+              <br/><span class="swatch" style="background:#ffffff"></span>species not listed above (if an update of the data renamed or added a species name; grey outline)
+              <br/>Where a cell has more than one species, thin black lines over the fill: 2 hatched, 3 cross-hatched, 4 dotted.
+              <br/>From forest registers and laser surveys, as of each one's date (森林簿年月日, 計測年月日): not the present state, with errors, and no proof of ownership, boundaries or areas.</td>
+</tr>
+</table>
+<p>Data (Regional, Data in analysis management): with VIRTUAL SHIZUOKA only, its orthophoto (the newest survey), drawn under the other layers. The tiles over the preview (the GeoPDF's area) are fetched and kept with the DEM's tiles for reuse. 0.2 m (0.25 m where the 2022 survey is used). There is no limit on the tiles: a wide preview takes long the first time and takes much space (A3 at 1:20,000: some 420 tiles of 400 m × 300 m, about 2 GB). While they are fetched, the Status section shows the tiles done and the data received.</p>
+<p class="muted">Sources: CS Valley and the valley flow use no new data; they are made from the analysis DEM (the chosen source; see its provider and licence in 3. Choose a DEM). National forest resource mesh (Forestry Agency of Japan, Public Data License 1.0; cells rebuilt from the vector tiles, cut to the area, the number of species added); orthophoto (Shizuoka Prefecture, VIRTUAL SHIZUOKA, CC BY 4.0; cut to the area, resampled).</p>
 </div>
 <div class="country">
 <h3>The Netherlands</h3>
@@ -1098,7 +1133,7 @@
 <tr><th>Geomorphology</th><td>BRO Geomorfologische kaart 1:50,000. The whole country's map (about 213 MB) is fetched the first time and kept; each analysis keeps only its area.</td>
 </tr>
 </table>
-<p>Data (Regional, Data in analysis management): DEM (holes filled), DSM, and the newest orthophoto and colour-infrared orthophoto for the base map.</p>
+<p>Data (Regional, Data in analysis management): DEM (holes filled), DSM, and the newest orthophoto and colour-infrared orthophoto, drawn under the other layers.</p>
 <p class="muted">Sources: AHN4 DTM and DSM (Rijkswaterstaat / PDOK, CC0), BRO Geomorfologische kaart (PDOK, CC0), orthophotos (Beeldmateriaal.nl (PDOK), CC BY 4.0). Country outline: Bestuurlijke Gebieden (Kadaster, CC BY 4.0).</p>
 </div>
 <div class="country">
@@ -1114,8 +1149,7 @@
 <tr><th>Forest function map (Bavaria)</th><td>With Bavaria DGM1 only. The state forest administration's Waldfunktionskarte, a layer for each function (soil protection, recreation, avalanche protection, ...), its polygons whole, not cut.</td>
 </tr>
 </table>
-<p>Data (Regional, Data in analysis management): the orthophoto for the base map (Rhineland-Palatinate DOP20, Bavaria DOP40), fetched over the preview (the GeoPDF's area).</p>
-<p>When a GeoPDF with published data in it is exported, the legend PDFs of that data are written beside the GeoPDF.</p>
+<p>Data (Regional, Data in analysis management): the orthophoto (Rhineland-Palatinate DOP20, Bavaria DOP40), drawn under the other layers, fetched over the preview (the GeoPDF's area).</p>
 <p class="muted">Sources: Tree Species Germany 2022 (DLR, CC BY 4.0, cut to the area and turned into polygons), Waldfunktionskarte (Bayerische Forstverwaltung, CC BY-SA 4.0, cut to the area), orthophotos DOP20 (LVermGeo RLP, dl-de/by-2-0) and DOP40 (Bayerische Vermessungsverwaltung, CC BY 4.0).</p>
 </div>
 <div class="country">
@@ -1129,8 +1163,7 @@
 <tr><th>State forests, other public forests, forest compartments (ONF)</th><td>ONF's public forests (state forests and the other public forests) and forest compartments. One of the three is chosen at a time in analysis management.</td>
 </tr>
 </table>
-<p>Data (Regional, Data in analysis management): the orthophoto for the base map (IGN BD ORTHO), fetched over the preview (the GeoPDF's area).</p>
-<p>When a GeoPDF with published data in it is exported, the legend PDFs of that data are written beside the GeoPDF.</p>
+<p>Data (Regional, Data in analysis management): the orthophoto (IGN BD ORTHO), drawn under the other layers, fetched over the preview (the GeoPDF's area).</p>
 <p class="muted">Sources: BD Forêt® v2 (IGN), ONF public forests and forest compartments (ONF), orthophoto BD ORTHO® (IGN); all Licence Ouverte 2.0 (Etalab), the published data cut to the area.</p>
 </div>
 </section>

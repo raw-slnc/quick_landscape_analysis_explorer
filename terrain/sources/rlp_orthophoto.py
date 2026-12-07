@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""The German states' orthophotos for the base map of Germany's regional
-analysis, over the preview (the GeoPDF's area), from each state's WMS in
-ETRS89 / UTM 32N (PHOTOS, by the DEM source): Rhineland-Palatinate's DOP20
-(20 cm, LVermGeo RLP, dl-de/by-2-0) and Bavaria's DOP40 (40 cm,
-Bayerische Vermessungsverwaltung, CC BY 4.0). As the Netherlands'
-orthophoto (netherlands_nap.py): fine enough to print (the long side at
-most MAX_PX) and never finer than the photo."""
+"""The German states' orthophotos (drawn under the other layers) of
+Germany's regional analysis, over the preview (the GeoPDF's area), from
+each state's WMS in ETRS89 / UTM 32N (PHOTOS, by the DEM source):
+Rhineland-Palatinate's DOP20 (20 cm, LVermGeo RLP, dl-de/by-2-0) and
+Bavaria's DOP40 (40 cm, Bayerische Vermessungsverwaltung, CC BY 4.0). As
+the Netherlands' orthophoto (netherlands_nap.py): fine enough to print (the
+long side at most MAX_PX) and never finer than the photo."""
 
 import os
 
@@ -213,15 +213,15 @@ def fetch(source_key, folder, area, progress, cancelled):
 
 
 def layer(photo):
-    """The base map layer of the manifest for a fetched photo."""
+    """The orthophoto layer of the manifest for a fetched photo."""
     import datetime
 
     spec = PHOTOS[photo["source_key"]]
     year = datetime.date.today().year
     credit = tuple(text.format(year=year) for text in spec["credit"])
     return {
-        "name": ("Orthophoto {} for Base map".format(spec["name"]),
-                 "オルソフォト {} for Base map".format(spec["name"])),
+        "name": ("Orthophoto {}".format(spec["name"]),
+                 "オルソフォト {}".format(spec["name"])),
         "member": photo["member"],
         "role": "base_map",
         "visible": False,
@@ -255,7 +255,7 @@ def add_to(result, info):
     photo = fetched.get("orthophoto")
     if photo:
         item, credit = layer(photo)
-        # Not one of the maps: there for the base map.
+        # Not one of the maps: drawn under them, like a base map.
         result["layers"].append(item)
         result["orthophoto"] = {
             k: photo.get(k) for k in ("tiles", "bytes", "cell_m")

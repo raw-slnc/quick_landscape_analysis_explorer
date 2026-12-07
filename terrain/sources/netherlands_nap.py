@@ -71,7 +71,7 @@ def _number(value):
     return "{:g}".format(value)
 
 
-# Aerial photos for the base map: PDOK's newest photos (25 cm), over the
+# Aerial photos (drawn under the other layers): PDOK's newest (25 cm), over the
 # preview (the GeoPDF's area). Fine enough to print (the long side at most
 # ORTHO_MAX_PX, about A3 at 300 dpi) and never finer than the photo.
 PHOTO_WMS = (
@@ -126,6 +126,103 @@ GMM_STYLE = os.path.join(
     "styles",
     "nl_geomorphology.qml",
 )
+# The landforms' names in Japanese (Dutch name: Japanese), for the legend
+# in the Japanese window; the English window keeps the Dutch.
+GMM_STYLE_JA = os.path.join(
+    os.path.dirname(GMM_STYLE), "nl_geomorphology_ja.json"
+)
+
+
+def _write_gmm_style(path):
+    """The geomorphological map's style with each legend label as "Dutch /
+    Japanese": the window shows the Dutch in English, the Japanese in
+    Japanese (dialog.py: _label_in_language)."""
+    import html
+    import json
+    import re
+
+    with open(GMM_STYLE, encoding="utf-8") as handle:
+        qml = handle.read()
+    with open(GMM_STYLE_JA, encoding="utf-8") as handle:
+        japanese = json.load(handle)
+
+    def label(match):
+        dutch = html.unescape(match.group(1))
+        if dutch not in japanese:
+            return match.group(0)
+        return '<rule label="{}"'.format(
+            html.escape("{} / {}".format(dutch, japanese[dutch]), quote=True)
+        )
+
+    qml = re.sub(r'<rule label="([^"]*)"', label, qml)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(qml)
+
+
+def _gmm_legend_rows():
+    """The rows of the geomorphological map's default style
+    (terrain/legend_pdf.py), in its order: each rule's plain fill, the
+    swatch at the layer's opacity."""
+    import json
+    import xml.etree.ElementTree as ET  # nosec B405
+
+    root = ET.parse(GMM_STYLE).getroot()  # nosec B314
+    with open(GMM_STYLE_JA, encoding="utf-8") as handle:
+        japanese = json.load(handle)
+    renderer = root.find("renderer-v2")
+    symbols = {
+        symbol.get("name"): symbol
+        for symbol in renderer.find("symbols").findall("symbol")
+    }
+    opacity = float(root.findtext("layerOpacity") or 1.0)
+    rows = []
+    for rule in renderer.find("rules").findall("rule"):
+        options = {
+            option.get("name"): option.get("value")
+            for option in symbols[rule.get("symbol")].find(
+                "layer"
+            ).find("Option").findall("Option")
+        }
+        red, green, blue = (int(v) for v in options["color"].split(",")[:3])
+        color = "#{:02x}{:02x}{:02x}".format(red, green, blue)
+        dutch = rule.get("label")
+        # The landform's code; water and dikes (by their type) have none.
+        rule_filter = rule.get("filter") or ""
+        code = (
+            rule_filter.split("=")[-1].strip(" '")
+            if rule_filter.startswith("landform_subgroup_code")
+            else ""
+        )
+        rows.append({
+            "swatch": {"fill": color, "outline": "#666666",
+                       "outline_mm": 0.1, "layer_opacity": opacity},
+            "name": "{} / {}".format(japanese.get(dutch, dutch), dutch),
+            "description": code,
+            "style": "fill {}".format(color),
+        })
+    return rows
+
+
+def _write_gmm_legend(path):
+    """The geomorphological map's default style as a legend PDF (to go with
+    a GeoPDF)."""
+    from .. import legend_pdf
+
+    legend_pdf.write(
+        path,
+        "地形分類 凡例 / Geomorphology legend",
+        "QLAE の既定のスタイル（色は PDOK の凡例）。名前は日本語訳 / 原語"
+        "（オランダ語）、説明の欄は地形の区分コード。書き出した後にスタイルを"
+        "変えた場合は、この色と見比べてください。 / The default style QLAE "
+        "applies (colours from PDOK's legend), named in Japanese / Dutch, "
+        "with the landform's code; if the style was changed after export, "
+        "compare with these colours.",
+        _gmm_legend_rows(),
+        [GMM_CREDIT[1], GMM_CREDIT[0], GMM_URL],
+        # About 160 short rows: two columns, a code-wide description.
+        page_columns=2,
+        widths_mm=(40.0, 9.0),
+    )
 
 
 def _amount(size):
@@ -893,7 +990,7 @@ def run(folder, info, context=None):
     ZIP) and make the canopy height; the layers: the DEM in PDOK's colours,
     the slope in classes fitted to the area, the canopy height and the
     geomorphological map (the regional analysis's maps), and the orthophoto
-    and the CIR photo for the base map."""
+    and the CIR photo (drawn under the other layers)."""
     import shutil
 
     del context
@@ -1032,7 +1129,13 @@ def run(folder, info, context=None):
             count = _cut_to_area(path, info) or count
         except Exception as error:  # noqa: BLE001 - kept uncut; recorded
             result["errors"]["geomorphology_cut"] = str(error)
-        shutil.copy(GMM_STYLE, os.path.join(folder, "geomorphology.qml"))
+        _write_gmm_style(os.path.join(folder, "geomorphology.qml"))
+        legend = None
+        try:
+            _write_gmm_legend(os.path.join(folder, "geomorphology_legend.pdf"))
+            legend = member + "/geomorphology_legend.pdf"
+        except Exception as error:  # noqa: BLE001 - the map without it
+            result["errors"]["geomorphology_legend"] = str(error)
         layers.append(
             {
                 "name": ("Geomorphology", "地形分類"),
@@ -1045,9 +1148,10 @@ def run(folder, info, context=None):
                 # Published data shown as it is: the Published data group.
                 "role": "reference",
                 # About 160 landforms: a print layout gives its legend a page
-                # of
-                # its own, not the legend next to the map.
+                # of its own, not the legend next to the map.
                 "legend_page": True,
+                # Beside a GeoPDF that shows it.
+                "legend": legend,
             }
         )
         result["geomorphology"] = {"landforms": count, "source": GMM_URL}
@@ -1065,13 +1169,10 @@ def run(folder, info, context=None):
                     "{} {}".format(japanese, year),
                 )
             credit = _photo_credit(year, key == "cir")
-            # Not one of the maps: there for the base map.
+            # Not one of the maps: drawn under them, like a base map.
             layers.append(
                 {
-                    "name": (
-                        english + " for Base map",
-                        japanese + " for Base map",
-                    ),
+                    "name": (english, japanese),
                     "member": photo["member"],
                     "role": "base_map",
                     "visible": False,

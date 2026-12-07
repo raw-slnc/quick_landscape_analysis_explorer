@@ -40,7 +40,9 @@ A country file has:
                the folder they are in, and "folder_member") and returns
                {"layers": [{"name": (English,
                Japanese), "member", "style", "visible", optionally "role":
-               "base_map" or "excludes": a basic output it is shown
+               "base_map" (an orthophoto: in the Data group, drawn in the
+               preview under the other ticked layers) or "excludes": a
+               basic output it is shown
                instead of, or a role of its own made exclusive in
                management_panel.EXCLUSIVE_OUTPUTS}], "credit": (English,
                Japanese)}; the plugin puts the layers in a group of their own

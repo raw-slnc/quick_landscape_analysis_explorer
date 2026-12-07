@@ -2,22 +2,22 @@
 """Germany's regional analysis, for the 1 m DGM1 of the states (the sources
 in the OPTION of germany.py):
 - the same as Japan's: CS Valley and the valley flow, from the basic
-  analysis's DEM (japan_regional.py);
+  analysis's DEM (cs_valley.py);
 - the dominant tree species and the canopy cover loss of DLR Tree Species
   Germany 2022 (dlr_tree_species.py), fetched for the analysis frame;
 - with the Bavaria DGM1, the state's forest function map
   (bavaria_forest_functions.py), fetched for the analysis frame;
-- the state's orthophoto for the base map (Rhineland-Palatinate DOP20,
-  Bavaria DOP40: rlp_orthophoto.py), fetched beside the analysis
-  (prefetch) over the preview.
+- the state's orthophoto, drawn under the other layers
+  (Rhineland-Palatinate DOP20, Bavaria DOP40: rlp_orthophoto.py), fetched
+  beside the analysis (prefetch) over the preview.
 A failure of one is recorded; the others are kept."""
 
 import os
 
 from . import (
     bavaria_forest_functions,
+    cs_valley,
     dlr_tree_species,
-    japan_regional,
     rlp_orthophoto,
 )
 
@@ -26,7 +26,7 @@ prefetch = rlp_orthophoto.prefetch
 
 
 def run(folder, info, context=None):
-    result = japan_regional.run(folder, info, context)
+    result = cs_valley.run(folder, info, context)
     if context is not None:
         context.report("Fetching the tree species (DLR)...")
         context.check()
@@ -44,7 +44,7 @@ def run(folder, info, context=None):
             folder, info["folder_member"], gt, width, height, wkt
         )
     except Exception as error:  # noqa: BLE001 - recorded; the rest stays
-        if not japan_regional._recorded(error, context):
+        if not cs_valley._recorded(error, context):
             raise
         result.setdefault("errors", {})["tree_species"] = str(error)
         return _add_orthophoto(result, info)
@@ -69,7 +69,7 @@ def _add_forest_functions(result, info, frame, context):
             check=context.check if context is not None else None,
         )
     except Exception as error:  # noqa: BLE001 - recorded; the rest stays
-        if not japan_regional._recorded(error, context):
+        if not cs_valley._recorded(error, context):
             raise
         result.setdefault("errors", {})["forest_functions"] = str(error)
         return

@@ -2,23 +2,23 @@
 """France's regional analysis, for IGN LiDAR HD (the source in the OPTION
 of france.py):
 - the same as Japan's: CS Valley and the valley flow, from the basic
-  analysis's DEM (japan_regional.py);
+  analysis's DEM (cs_valley.py);
 - reference data from IGN's Géoplateforme over the analysis frame
   (france_forest.py): BD Forêt v2, the ONF public forests and forest
   compartments;
-- IGN's orthophoto (BD ORTHO) for the base map (rlp_orthophoto.py),
-  fetched beside the analysis (prefetch) over the preview.
+- IGN's orthophoto (BD ORTHO), drawn under the other layers
+  (rlp_orthophoto.py), fetched beside the analysis (prefetch) over the preview.
 A failure of one is recorded; the others are kept."""
 
 import os
 
-from . import france_forest, japan_regional, rlp_orthophoto
+from . import cs_valley, france_forest, rlp_orthophoto
 
 prefetch = rlp_orthophoto.prefetch
 
 
 def run(folder, info, context=None):
-    result = japan_regional.run(folder, info, context)
+    result = cs_valley.run(folder, info, context)
     if context is not None:
         context.report("Fetching the forest data (IGN, ONF)...")
         context.check()
@@ -38,7 +38,7 @@ def run(folder, info, context=None):
             check=context.check if context is not None else None,
         )
     except Exception as error:  # noqa: BLE001 - recorded; the rest stays
-        if not japan_regional._recorded(error, context):
+        if not cs_valley._recorded(error, context):
             raise
         result.setdefault("errors", {})["france_forest"] = str(error)
         return rlp_orthophoto.add_to(result, info)

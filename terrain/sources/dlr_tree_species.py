@@ -135,6 +135,11 @@ def _polygons(cells, window_gt, keep, path, layer_name, fields):
 
     gdal.UseExceptions()
     ogr.UseExceptions()
+    # None in the frame (often the canopy cover loss): no layer. Polygonize
+    # making no polygon leaves a transaction open in some GDAL (3.13), and
+    # the next StartTransaction fails.
+    if not np.isin(cells, list(keep)).any():
+        return 0
     values = np.where(np.isin(cells, list(keep)), cells, NODATA).astype(
         np.int16
     )
@@ -299,20 +304,24 @@ def write(folder, folder_member, gt, width, height, wkt):
         (("name", {LOSS: LOSS_NAME[0]}), ("name_ja", {LOSS: LOSS_NAME[2]}),
          ("name_de", {LOSS: LOSS_NAME[1]})),
     )
-    _write_style(
-        path, "species", os.path.join(folder, "tree_species.qml"),
-        [
-            (value, "{} / {}".format(en, SPECIES_JA[value]), color,
-             CONIFER_ANGLE if conifer else BROADLEAF_ANGLE)
-            for value, en, _de, _latin, color, conifer in SPECIES
-        ],
-    )
-    _write_style(
-        path, "canopy_loss", os.path.join(folder, "canopy_loss.qml"),
-        [(LOSS, "{} / {}".format(LOSS_NAME[0], LOSS_NAME[2]), LOSS_COLOR,
-          CONIFER_ANGLE)],
-    )
-    write_legend(os.path.join(folder, "tree_species_legend.pdf"))
+    # The styles of the layers made only.
+    if species_count:
+        _write_style(
+            path, "species", os.path.join(folder, "tree_species.qml"),
+            [
+                (value, "{} / {}".format(de, SPECIES_JA[value]), color,
+                 CONIFER_ANGLE if conifer else BROADLEAF_ANGLE)
+                for value, _en, de, _latin, color, conifer in SPECIES
+            ],
+        )
+    if loss_count:
+        _write_style(
+            path, "canopy_loss", os.path.join(folder, "canopy_loss.qml"),
+            [(LOSS, "{} / {}".format(LOSS_NAME[1], LOSS_NAME[2]),
+              LOSS_COLOR, CONIFER_ANGLE)],
+        )
+    if species_count or loss_count:
+        write_legend(os.path.join(folder, "tree_species_legend.pdf"))
     legend = folder_member + "/tree_species_legend.pdf"
     member = folder_member + "/tree_species.gpkg"
     layers = []

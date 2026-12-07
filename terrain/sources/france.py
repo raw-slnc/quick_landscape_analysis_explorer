@@ -17,14 +17,15 @@ OPTION = {
         "light blue, to see which hollows have become streams. "
         "Made from the DEM. Also the forest types (BD Forêt v2) and the "
         "ONF public forests and forest compartments, and IGN's orthophoto "
-        "(BD ORTHO) for the base map. They are off at first. With IGN "
+        "(BD ORTHO), drawn under the other layers. They are off at first. "
+        "With IGN "
         "LiDAR HD only.",
         "CS Valley（試作）をゲート高・低の2種類で足します：CS立体図のうち"
         "沢・湧水・窪地など凹んで見える所だけを残し、ほかは薄くしたものです。"
         "あわせて沢の成立（試作）：谷に集まる水の量（MFD）を水色で示し、"
         "凹みが沢として成り立っているかを見ます。DEMから作ります。"
         "あわせて森林の型（BD Forêt v2）と、ONF の公有林・林班、"
-        "ベースマップ用の IGN のオルソフォト（BD ORTHO）も足します。"
+        "IGN のオルソフォト（BD ORTHO、ほかのレイヤーの下に描く）も足します。"
         "最初はオフです。IGN LiDAR HD のときだけ使えます。",
     ),
     "route": "france_regional",

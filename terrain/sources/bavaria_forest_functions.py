@@ -221,7 +221,7 @@ def _swatch(hatch, color, outline, outline_pt):
 
 def _style_text(hatch, color, outline, outline_pt):
     pattern = (
-        "fill {} (layer {:.0%}, multiply)".format(color, FILL_OPACITY)
+        "fill {}".format(color)
         if hatch == "solid"
         else "hatch {} {:g}°".format(color, ANGLES[hatch])
     )

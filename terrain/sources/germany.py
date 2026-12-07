@@ -30,7 +30,8 @@ OPTION = {
         "light blue, to see which hollows have become streams. "
         "Made from the DEM. Also the tree species and the canopy cover "
         "loss (DLR Tree Species Germany 2022), and the state's orthophoto "
-        "for the base map (Rhineland-Palatinate DOP20, Bavaria DOP40). "
+        "(Rhineland-Palatinate DOP20, Bavaria DOP40), drawn under the "
+        "other layers. "
         "They are off at first. With the DGM1 1 m of "
         "Rhineland-Palatinate and Bavaria only.",
         "CS Valley（試作）をゲート高・低の2種類で足します：CS立体図のうち"
@@ -38,8 +39,9 @@ OPTION = {
         "あわせて沢の成立（試作）：谷に集まる水の量（MFD）を水色で示し、"
         "凹みが沢として成り立っているかを見ます。DEMから作ります。"
         "あわせて樹種と樹冠の消失（DLR Tree Species Germany 2022）、"
-        "ベースマップ用の州のオルソフォト（ラインラント＝プファルツ州 DOP20・"
-        "バイエルン州 DOP40）も足します。最初はオフです。"
+        "州のオルソフォト（ラインラント＝プファルツ州 DOP20・"
+        "バイエルン州 DOP40、ほかのレイヤーの下に描く）も足します。"
+        "最初はオフです。"
         "ラインラント＝プファルツ州とバイエルン州の DGM1 1 m のときだけ使えます。",
     ),
     "route": "germany_regional",

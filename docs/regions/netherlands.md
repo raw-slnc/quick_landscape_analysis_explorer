@@ -91,7 +91,10 @@ Maps (listed under Regional, Analysis, in analysis management):
   landforms on the map; left out when other colours are drawn with it
   (rasters such as the slope or a base map, filled areas), as its colours
   then no longer match the map. The hillshade, lines and outlines do not
-  count.
+  count. Its legend PDF (`geomorphology_legend.pdf`, the landforms in two
+  columns, named in Japanese / Dutch with their codes) is kept in the
+  analysis ZIP (`regional/nap_colouring/`) and written beside a GeoPDF that shows
+  the map.
 
 Data (listed under Regional, Data; in the layer panel in the analysis's
 Data group above the DEM, not drawn; exported with the layers):
@@ -112,13 +115,14 @@ Data group above the DEM, not drawn; exported with the layers):
 - **DSM**: AHN's DSM (buildings and trees on top), on the same grid and
   area as the object height. Ticked like the maps.
 
-The photos are listed without a tick box: they are there for the base map,
-chosen in the preview's base map list.
+The photos are ticked like the other layers. The preview draws them under
+the other ticked layers, right above the base map; in the layer panel they
+stay in the Data group.
 
-- **Orthophoto {year} for Base map**: PDOK's newest aerial photo over the
+- **Orthophoto {year}**: PDOK's newest aerial photo over the
   preview: the newest of the yearly layers (`2025_ortho25` in 2026; the
   same photo as `Actueel_ortho25`, which does not name its year).
-- **Orthophoto CIR {year} for Base map**: the newest colour-infrared photo
+- **Orthophoto CIR {year}**: the newest colour-infrared photo
   (`2025_ortho25IR`). Living plants show red; in an early-spring photo
   evergreen trees stand out from bare broadleaves.
 

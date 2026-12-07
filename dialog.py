@@ -144,8 +144,8 @@ from .preview_scale import ScaleLimitSuspender
 from . import focus_order, preview_tiles
 from .core import session
 from .management_panel import (
-    BASE_MAP_ONLY_PROPERTY,
     EXCLUDES_PROPERTY,
+    ORTHOPHOTO_PROPERTY,
     OUTPUT_KEY_PROPERTY,
     REGIONAL_DATA_PROPERTY,
     REGIONAL_GROUP_PROPERTY,
@@ -1015,13 +1015,9 @@ class LandscapeExplorerDialog(QDialog):
         self.managementPanel.layersChanged.connect(self._update_preview_layers)
         # What decides which analysis layers the preview draws: the ticks
         # (also when analysis management starts), and the base map and the
-        # overlay with their on/off (an analysis layer can be chosen there,
-        # the analysis orthophoto as the base map).
+        # overlay with their on/off (an analysis layer can be chosen there).
         self.managementPanel.layersChanged.connect(
             lambda: self._mainLayersTimer.start()
-        )
-        self.managementPanel.baseMapToggled.connect(
-            self._base_map_ticked
         )
         for button, combo in (
             (self.baseVisibilityButton, self.baseMapCombo),
@@ -2682,7 +2678,10 @@ class LandscapeExplorerDialog(QDialog):
             layer = project.mapLayer(layer_id)
             if layer is not None and layer not in layers:
                 layers.append(layer)
-                analysis.append(layer)
+                # An analysis orthophoto is drawn as a base map is: no
+                # legend.
+                if not layer.customProperty(ORTHOPHOTO_PROPERTY):
+                    analysis.append(layer)
         layer = self.baseMapCombo.currentLayer()
         if layer is not None and layer not in layers:
             layers.append(layer)
@@ -5457,20 +5456,14 @@ class LandscapeExplorerDialog(QDialog):
         """Analysis management: the analysis's layers as the preview draws
         them, on or off in the QGIS layer panel, so the main map shows the
         same. A layer is on when it is ticked, or chosen as the base map or
-        the overlay with its button on (the analysis orthophoto has no tick:
-        it follows the base map). Turning a layer on turns on its groups.
+        the overlay with its button on. Turning a layer on turns on its
+        groups.
         One way only: the layer panel is not read back; the next change here
         writes all of them again.
         """
 
         if not self._alive() or not self._in_management():
             return
-        base_layer = self.baseMapCombo.currentLayer()
-        # The analysis orthophoto's tick shows the base map's on/off.
-        self.managementPanel.setBaseMapState(
-            base_layer.id() if base_layer is not None else None,
-            bool(self.baseVisibilityButton.wanted()),
-        )
         root = QgsProject.instance().layerTreeRoot()
         shown = set(self.managementPanel.checkedLayerIds())
         for button, combo in (
@@ -5510,19 +5503,6 @@ class LandscapeExplorerDialog(QDialog):
         for button, _in_use in self._visibility_buttons():
             button.keep(decided)
 
-    def _base_map_ticked(self, layer_id, on):
-        """The analysis orthophoto chosen as the base map was ticked or
-        unticked in the list: as a click on the base map's on/off button."""
-
-        layer = self.baseMapCombo.currentLayer()
-        if layer is None or layer.id() != layer_id:
-            # Not the base map (any more): show the state again.
-            self._mainLayersTimer.start()
-            return
-        button = self.baseVisibilityButton
-        button.setWanted(on)
-        button.wantedChosen.emit(on)
-
     def _update_preview_layers(self, *args):
         del args
         if not self._alive():
@@ -5537,7 +5517,8 @@ class LandscapeExplorerDialog(QDialog):
             else self.aoiLayerCombo.currentLayer()
         )
         # Canvas order is top to bottom. Analysis management: optional 1,
-        # optional 2, the overlay, checked analysis layers, the base map.
+        # optional 2, the overlay, checked analysis layers (the analysis
+        # orthophotos last, see checkedLayerIds), the base map.
         # Otherwise: the AOI, the overlay, the base map. These are the project
         # layers themselves, drawn with their own styles; a layer is listed
         # only once.
@@ -8004,7 +7985,7 @@ class LandscapeExplorerDialog(QDialog):
             _set_layer_rights(
                 dem_layer, _dem_credit_with_years(manifest.get("source") or {})
             )
-        # Open: it can also hold the regional orthophoto for the base map.
+        # Open: it can also hold the regional orthophotos.
         data_group.setExpanded(True)
         self._add_regional_layers(
             package_path, manifest, analysis_group, data_group
@@ -8071,12 +8052,12 @@ class LandscapeExplorerDialog(QDialog):
                 _set_layer_rights(layer, tr(*item["credit"]))
             project.addMapLayer(layer, False)
             if item.get("role") in ("base_map", "data"):
-                # Data (the DSM), or there for the base map (an orthophoto,
-                # chosen in the preview's base map list, not one of the
-                # layers to tick): in the Data group above the DEM.
+                # Data (the DSM), or an orthophoto (drawn in the preview
+                # under the other ticked layers, like a base map): in the
+                # Data group above the DEM.
                 layer.setCustomProperty(REGIONAL_DATA_PROPERTY, True)
                 if item["role"] == "base_map":
-                    layer.setCustomProperty(BASE_MAP_ONLY_PROPERTY, True)
+                    layer.setCustomProperty(ORTHOPHOTO_PROPERTY, True)
                 node = data_group.insertLayer(0, layer)
                 node.setItemVisibilityChecked(False)
             elif item.get("role") == "reference":
@@ -9693,8 +9674,13 @@ def _build_print_layout(
     north.attemptMove(QgsLayoutPoint(arrow_x, arrow_y))
 
     # The base map (``base_map``) is not weighed in whether colours mix, as
-    # before.
-    beside_base_map = [layer for layer in layers if layer is not base_map]
+    # before; nor the analysis orthophotos, drawn as a base map is.
+    beside_base_map = [
+        layer
+        for layer in layers
+        if layer is not base_map
+        and not layer.customProperty(ORTHOPHOTO_PROPERTY)
+    ]
     # Slope on the map: its table. Otherwise the locator map (OSM), or the
     # elevation bands when there is no locator layer. A slope whose colours
     # mix with another layer's (the NAP colouring) has no table, as it has
@@ -11033,6 +11019,10 @@ def _regional_text(manifest):
         "forest_functions": tr(
             "the forest function map (Bavaria)", "森林の働きの図（バイエルン）"
         ),
+        "forest_mesh": tr(
+            "the national forest resource mesh (Forestry Agency)",
+            "全国森林資源メッシュ（林野庁）",
+        ),
     }
     for key, error in (regional.get("errors") or {}).items():
         text += "\n" + tr(
@@ -11304,6 +11294,54 @@ def _load_packaged_style(layer, package_path, member):
     ok = result[0] if isinstance(result, tuple) else bool(result)
     if ok:
         layer.importNamedStyle(document)
+        _labels_in_language(layer)
+
+
+_JAPANESE_TEXT = re.compile("[぀-ヿ㐀-鿿＀-￯]")
+
+
+def _label_in_language(label):
+    """One side of a two-language legend label ("スギ / Sugi", "Erholung 1 /
+    休養1"): the side with Japanese in Japanese, the other in English. Other
+    labels are kept as they are."""
+    parts = (label or "").split(" / ")
+    if len(parts) != 2:
+        return label
+    japanese = [bool(_JAPANESE_TEXT.search(part)) for part in parts]
+    if japanese[0] == japanese[1]:
+        return label
+    return parts[japanese.index(is_japanese())].strip()
+
+
+def _labels_in_language(layer):
+    """The legend labels of a vector layer's style in the window's language
+    (the styles of the regional analyses keep both, see
+    _label_in_language), as the layer names are chosen when loaded."""
+    from qgis.core import (
+        QgsCategorizedSymbolRenderer,
+        QgsGraduatedSymbolRenderer,
+        QgsRuleBasedRenderer,
+    )
+
+    if layer.type() != Qgis.LayerType.Vector:
+        return
+    renderer = layer.renderer()
+    if isinstance(renderer, QgsRuleBasedRenderer):
+        rules = list(renderer.rootRule().children())
+        while rules:
+            rule = rules.pop()
+            rule.setLabel(_label_in_language(rule.label()))
+            rules.extend(rule.children())
+    elif isinstance(renderer, QgsCategorizedSymbolRenderer):
+        for index, category in enumerate(renderer.categories()):
+            renderer.updateCategoryLabel(
+                index, _label_in_language(category.label())
+            )
+    elif isinstance(renderer, QgsGraduatedSymbolRenderer):
+        for index, item in enumerate(renderer.ranges()):
+            renderer.updateRangeLabel(
+                index, _label_in_language(item.label())
+            )
 
 
 def _extent_area_m2(extent, crs):

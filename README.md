@@ -195,12 +195,13 @@ off future backup reminders there and turn them back on in Specs.
   until a DEM source is chosen; on by default). It runs with the basic
   analysis, is kept in the same analysis ZIP (`regional/`), and is listed in
   analysis management in a column of its own (Regional: Analysis, and Data
-  for the layers there for the base map). What each country adds, with its
+  for the DSM, the orthophotos and other data). What each country adds, with its
   data sources and credits, is described on a page of its own. Not every
   country has a regional analysis. For countries without one, future support
   is neither scheduled nor ruled out.
 
-  Details: [The Netherlands](docs/regions/netherlands.md)
+  Details: [Japan](docs/regions/japan.md),
+  [The Netherlands](docs/regions/netherlands.md)
 
   The Nagano index files in `terrain/data/` were made by the author from
   public data on G空間情報センター, for the Sabo Division 0.5 m DEM
@@ -473,7 +474,9 @@ Copyright (C) 2026 Hideharu Masai
     (`terrain/analysis.py`, `terrain/cs_map.py`), DEM loading and fetching
     (`terrain/dem_loader.py`, `terrain/remote_dem.py`, `terrain/remote_zip.py`,
     `terrain/vs_lp.py`, `terrain/nagano_sabo.py`, `terrain/nagano_rinmu.py`,
-    and the two Nagano index files in `terrain/data/`), the GeoTIFF writers (`terrain/result_writer.py`), the modified copy of
+    and the two Nagano index files in `terrain/data/`), the positions of
+    VIRTUAL SHIZUOKA's tiles in its two tilings
+    (`terrain/sources/vs_orthophoto.py`: `tile_box`), the GeoTIFF writers (`terrain/result_writer.py`), the modified copy of
     defusedxml (`vendor/defusedxml`) and the developer's name in the window.
   - Morizon Next: the handling of gaps in the DEM for the GeoPDF
     (`terrain/dem_gaps.py`), the GRASS r.watershed call and its work
