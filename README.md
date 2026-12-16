@@ -310,14 +310,15 @@ off future backup reminders there and turn them back on in Specs.
     - Image: PNG, JPEG or TIFF on the paper size, with a world file. The
       button names its format; the button at its right switches the format.
     - Print layout: one layout named "Quick Landscape Analysis Explorer",
-      replaced by each new one.
+      replaced by each new one. A4 or A3: the button names the page size;
+      the button at its right switches it.
   - Layers: all the layers of the analysis, whatever the preview shows, are
     written with their styles (.qml) to
     `<project>/quick_landscape_analysis/exports/<analysis name>/` and added as
     ordinary layers in a group of their own. A record of the print layout
     (`qlae_layout.json`) is written beside them: right-clicking the group in
     the layer panel offers "Make print layout", which draws the group's
-    layers in the layer panel's order, at the extent of the export, also
+    ticked layers in the layer panel's order, at the extent of the export, also
     without the plugin's window. For a group of files in an exports folder
     whose record is missing, the item is shown greyed out.
     If the analysis ZIP contains a GeoPDF made by Maps4QGIS, it is copied

@@ -363,7 +363,7 @@
 <ol class="steps">
 <li>
 <h3>見せる図にチェックを入れる</h3>
-<p>「プレビューに表示」の一覧で、必要な図をオンにします。等高線や地域解析は最初は非表示です。「傾斜」と「CS立体図」など、同時に表示できない組み合わせは片方を選ぶともう片方が外れます。解析で作る図の選択と、できた図を見せる選択は別です。</p>
+<p>「プレビューに表示」の一覧で、必要な図をオンにします。等高線や地域解析は最初は非表示です。「CS立体図」と「傾斜」「陰影起伏」など、同時に表示できない組み合わせ（名前に ⇄ が付きます）は片方を選ぶともう片方が外れます。地域解析のオルソフォトを選ぶと、基本の CS立体図・傾斜・陰影起伏と、日本の全国森林資源メッシュが外れ、そのどれかを選ぶとオルソフォトが外れます。等高線や流域はオルソフォトに重ねられます。解析で作る図の選択と、できた図を見せる選択は別です。</p>
 </li>
 <li>
 <h3>背景や調査情報を重ねる</h3>
@@ -400,6 +400,8 @@
 <li>
 <h3>凡例付きの印刷物を作る</h3>
 <p>「印刷レイアウト」を押すと、QGISのレイアウト画面が開きます。地図・凡例・縮尺記号などを確認し、QGIS側で印刷または書き出します。この名前のレイアウトは次回作成時に置き換わるため、必要な成果物は保存してください。</p>
+<p>凡例は、左の列に線（等高線・流域・沢の成立）、右の列に傾斜を並べます（横に入らなければ1列）。傾斜に、塗りのある公開データ（森林資源メッシュなど）を重ねると色が混ざって凡例と合わなくなるため、傾斜の凡例は出しません。斜線のデータ（ドイツの樹種など）や CS Valley は重ねても出し、CS Valley では青い所が沢地形の強調であることを書き添えます。</p>
+<p>公開データ（樹種・森林資源メッシュ・地形分類など）を地図に表示していると、その凡例を2枚目以降に付けます。地図に写っている区分だけを載せます（全部の区分は凡例PDFにあります）。2枚目の凡例は、レイアウトを自分で組み直すための部品としても使えます。1枚目の空いた所へ動かすなど、自由に配置してください。</p>
 </li>
 </ol>
 <h3>形式ごとの内容と保存の挙動</h3>
@@ -411,7 +413,7 @@
 </tr>
 <tr><th>レイヤー</th><td>QGIS に残す調査情報。解析のレイヤーをスタイル（.qml）付きで、プロジェクトファイルのあるフォルダーに解析ごとのフォルダーを作って書き出し、普通のレイヤーとしてグループに置きます。印刷レイアウトの記録（<code>qlae_layout.json</code>）も書くので、レイヤーパネルでそのグループを右クリックし「印刷レイアウトを作成」で、プラグインの窓なしにレイアウトを作れます。専用DEM（dem_for_geopdf.tif）と、Maps4QGIS で作った GeoPDF も同じフォルダに書き出します（レイヤーには置きません）。</td>
 </tr>
-<tr><th>印刷レイアウト</th><td>一時的な記録。「Quick Landscape Analysis Explorer」という名前のレイアウトを1つ作り、作るたびに置き換えます。</td>
+<tr><th>印刷レイアウト</th><td>一時的な記録。「Quick Landscape Analysis Explorer」という名前のレイアウトを1つ作り、作るたびに置き換えます。ボタンが今のページの大きさ（A4・A3）を示し、右のボタンで切り替えます。文字の大きさは同じなので、A3 では地図が大きくなり、凡例や説明の入る場所も増えます。レイヤーパネルの右クリックから作るときも、ここで選んだ大きさになり、そのグループの中で表示しているレイヤーだけを載せます。</td>
 </tr>
 </table>
 <h3>解像度</h3>
@@ -576,7 +578,7 @@
               <br/>0.1 ha 以下は描きません。段階の分け目は仮置きです。解析の枠の DEM だけで計算するので、枠より上流の面積は数えません。</td>
 </tr>
 </table>
-<p>公開データ（解析管理の 地域・公開データ）：国土地理院 DEM1A 1 m のときだけ。解析の枠の範囲を取得します。乗算・不透明度 40％ で描くので、下の地形が透けて見えます。スタイルは普通の QGIS のスタイルで、変えられます。</p>
+<p>公開データ（解析管理の 地域・公開データ）：解析の枠の範囲を取得します。乗算・不透明度 40％ で描くので、下の地形が透けて見えます。スタイルは普通の QGIS のスタイルで、変えられます。</p>
 <table>
 <tr><th>全国森林資源メッシュ（林野庁）</th><td>国有林と地域森林計画の対象の民有林の 20 m のマス。属性は公開されたとおり（林種、森林簿樹種1〜3、林齢、森林簿年月日、樹冠高、レーザ解析樹種、立木密度、平均標高、計測年月日。データの無い列は空）で、2 つを足します。
               <br/>・塗りの樹種：森林簿樹種1（森林簿は樹種を面積の多い順に並べ、割合の数字は無いため）。森林簿が無いマスはレーザ解析樹種。
@@ -889,7 +891,7 @@
 <ol class="steps">
 <li>
 <h3>Tick the maps to display</h3>
-<p>In the preview layer list, turn on the maps you need. Contours and regional outputs start hidden. For exclusive pairs such as Slope and CS Map, selecting one unticks the other. Choosing which maps to calculate is separate from choosing which calculated maps to display.</p>
+<p>In the preview layer list, turn on the maps you need. Contours and regional outputs start hidden. For exclusive pairs such as the CS Map and the slope or the hillshade (marked ⇄), selecting one unticks the other. Ticking a regional orthophoto unticks the basic CS Map, slope and hillshade, and Japan's forest resource mesh; ticking any of those unticks the orthophoto. Contours and catchments can be drawn over it. Choosing which maps to calculate is separate from choosing which calculated maps to display.</p>
 </li>
 <li>
 <h3>Add a background and survey layers</h3>
@@ -926,6 +928,8 @@
 <li>
 <h3>Make a printable map with a legend</h3>
 <p>Click Print layout to open the QGIS layout designer. Check the map, legend and scale bar, then print or export from QGIS. The next layout of this name replaces it, so save any output you need to keep.</p>
+<p>The legend has the lines (contours, catchments, valley flow) in the left column and the slope in the right (one column when not wide enough). Published data with filled areas (such as the forest resource mesh) drawn with the slope mixes with its colours, so the slope legend is left out then. It is kept with hatched data (such as the German tree species) and with the CS Valley, with a note that the blue areas stress the valleys.</p>
+<p>When published data (tree species, forest resource mesh, landforms, ...) is on the map, its legend is added from the second page on, with only the classes on the map (the legend PDF has them all). The legends there are also parts for rearranging the layout yourself: move them, for example, into free space on the first page.</p>
 </li>
 </ol>
 <h3>Contents and saving behaviour of each format</h3>
@@ -937,7 +941,7 @@
 </tr>
 <tr><th>Layers</th><td>Survey information kept in QGIS. The analysis layers are written with their styles (.qml) to a folder for each analysis, made in the folder of the project file, and added as ordinary layers in a group. A record of the print layout (<code>qlae_layout.json</code>) is written too: right-click the group in the layer panel and choose "Make print layout" to make the layout without the plugin's window. The dedicated DEM (<code>dem_for_geopdf.tif</code>) and a GeoPDF made by Maps4QGIS are written to the same folder (not added as layers).</td>
 </tr>
-<tr><th>Print layout</th><td>A temporary record: one layout named "Quick Landscape Analysis Explorer", replaced by each new one.</td>
+<tr><th>Print layout</th><td>A temporary record: one layout named "Quick Landscape Analysis Explorer", replaced by each new one. The button names the page size (A4 or A3) and the button at its right switches it. The text stays the same size, so on A3 the map is larger and there is more room for the legend and the notes. A layout made from the layer panel's right-click menu uses the size chosen here too, and shows only the layers ticked in that group.</td>
 </tr>
 </table>
 <h3>Resolution</h3>
@@ -1102,7 +1106,7 @@
               <br/>Up to 0.1 ha is not drawn. The stages are provisional. Computed on the analysis frame's DEM only: the area above the frame is not counted.</td>
 </tr>
 </table>
-<p>Published data (Regional, Published data in analysis management): with GSI DEM1A 1 m only, fetched over the analysis frame. It is drawn multiplied at 40% opacity, so the terrain under it shows through. Its style is an ordinary QGIS style and can be changed.</p>
+<p>Published data (Regional, Published data in analysis management): fetched over the analysis frame. It is drawn multiplied at 40% opacity, so the terrain under it shows through. Its style is an ordinary QGIS style and can be changed.</p>
 <table>
 <tr><th>National forest resource mesh (Forestry Agency)</th><td>The 20 m cells of the national forests and of the private forests in the regional forest plans. Their values as published (林種, 森林簿樹種1–3, 林齢, 森林簿年月日, 樹冠高, レーザ解析樹種, 立木密度, 平均標高, 計測年月日; a column without data is empty), with two added:
               <br/>- 塗りの樹種 (the species coloured): 森林簿樹種1 (the register lists the species by share, without the shares); where there is no register, the laser's species.

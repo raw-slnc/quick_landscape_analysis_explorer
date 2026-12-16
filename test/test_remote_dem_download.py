@@ -7,8 +7,28 @@ import unittest
 import urllib.error
 from unittest.mock import patch
 
-from ..core.dem_store import TileStore
+from ..core.dem_store import DamagedTileError, TileStore
 from ..terrain import remote_dem
+
+
+def _tile_bytes():
+    """A small GeoTIFF in uncompressed strips, as IGN sends them."""
+    from osgeo import gdal
+
+    name = "/vsimem/tile.tif"
+    dataset = gdal.GetDriverByName("GTiff").Create(
+        name, 50, 50, 1, gdal.GDT_Float32
+    )
+    dataset.GetRasterBand(1).Fill(1.5)
+    dataset = None
+    handle = gdal.VSIFOpenL(name, "rb")
+    data = bytes(gdal.VSIFReadL(1, gdal.VSIStatL(name).size, handle))
+    gdal.VSIFCloseL(handle)
+    gdal.Unlink(name)
+    return data
+
+
+_TILE = _tile_bytes()
 
 
 class _Context:
@@ -35,7 +55,7 @@ class RemoteDemDownloadTest(unittest.TestCase):
             if len(calls) == 1:
                 raise urllib.error.HTTPError(url, 502, "Bad Gateway", {}, None)
             with open(dest, "wb") as output:
-                output.write(b"TIFF")
+                output.write(_TILE)
 
         with tempfile.TemporaryDirectory() as root:
             store = TileStore(os.path.join(root, "kept"), "folder")
@@ -53,12 +73,92 @@ class RemoteDemDownloadTest(unittest.TestCase):
                     "1_2",
                 )
             with open(path, "rb") as kept:
-                self.assertEqual(kept.read(), b"TIFF")
+                self.assertEqual(kept.read(), _TILE)
         self.assertEqual(len(calls), 2)
         waiting.assert_called_once_with(context, 1)
         self.assertTrue(
             any("HTTP 502" in message for message in context.messages)
         )
+
+    def test_cut_off_download_is_retried_and_never_kept(self):
+        """A server that closes midway, with and without the length."""
+        import http.server
+
+        for announce in (True, False):
+            for cuts in (1, 99):
+                served = []
+
+                class Handler(http.server.BaseHTTPRequestHandler):
+                    def do_GET(self):
+                        served.append(self.path)
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/tiff")
+                        if announce:
+                            self.send_header("Content-Length", len(_TILE))
+                        self.end_headers()
+                        cut = len(served) <= cuts
+                        self.wfile.write(_TILE[:-3000] if cut else _TILE)
+
+                    def log_message(self, *args):
+                        pass
+
+                server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+                threading.Thread(
+                    target=server.serve_forever, daemon=True
+                ).start()
+                pool = remote_dem._DownloadConnections()
+                pool._use_urllib = False
+                with (
+                    tempfile.TemporaryDirectory() as root,
+                    patch.object(remote_dem, "_wait_for_retry"),
+                    patch.object(
+                        remote_dem.http.client,
+                        "HTTPSConnection",
+                        remote_dem.http.client.HTTPConnection,
+                    ),
+                ):
+                    store = TileStore(os.path.join(root, "kept"), "folder")
+
+                    def fetch():
+                        return remote_dem._download_chunk(
+                            _Context(),
+                            pool,
+                            "https://127.0.0.1:{}/t".format(
+                                server.server_port
+                            ),
+                            os.path.join(root, "t.tif"),
+                            store,
+                            "ign",
+                            None,
+                            "1_2",
+                        )
+
+                    if cuts == 1:
+                        with open(fetch(), "rb") as kept:
+                            self.assertEqual(kept.read(), _TILE)
+                        self.assertEqual(len(served), 2)
+                    else:
+                        with self.assertRaises(remote_dem.RemoteDemError):
+                            fetch()
+                        self.assertEqual(len(served), 4)
+                        self.assertIsNone(store.find("ign", None, "1_2"))
+                        self.assertFalse(
+                            os.path.exists(store.path("ign", None, "1_2"))
+                        )
+                pool.close()
+                server.shutdown()
+                server.server_close()
+
+    def test_damaged_kept_tile_counts_as_not_kept(self):
+        with tempfile.TemporaryDirectory() as root:
+            store = TileStore(root, "folder")
+            path = store.keep_bytes("ign", None, "1_2", _TILE)
+            self.assertEqual(store.find("ign", None, "1_2"), path)
+            store.keep_bytes("ign", None, "1_2", _TILE[:-3000])
+            self.assertIsNone(store.find("ign", None, "1_2"))
+            store.offline = True
+            with self.assertRaises(DamagedTileError):
+                store.find("ign", None, "1_2")
 
     def test_missing_chunk_404_is_not_retried(self):
         context = _Context()
@@ -87,7 +187,7 @@ class RemoteDemDownloadTest(unittest.TestCase):
             status = 200
 
             def __init__(self):
-                self.remaining = [b"TIFF", b""]
+                self.remaining = [_TILE, b""]
 
             def getheader(self, _name, _default=""):
                 return "image/tiff"
@@ -161,11 +261,11 @@ class RemoteDemDownloadTest(unittest.TestCase):
             if len(calls) <= 2:
                 two_started.wait()
             if on_headers is not None:
-                on_headers(4)
+                on_headers(len(_TILE))
             with open(dest, "wb") as output:
-                output.write(b"TIFF")
+                output.write(_TILE)
             if on_bytes is not None:
-                on_bytes(4)
+                on_bytes(len(_TILE))
 
         with tempfile.TemporaryDirectory() as root:
             store = TileStore(os.path.join(root, "kept"), "folder")
@@ -234,7 +334,7 @@ class RemoteDemDownloadTest(unittest.TestCase):
             if "100_200_1_rp_2026" in url:
                 raise urllib.error.HTTPError(url, 404, "missing", {}, None)
             with open(dest, "wb") as output:
-                output.write(b"TIFF")
+                output.write(_TILE)
 
         years = {(100, 200): [2026, 2022], (101, 200): [2026, 2022]}
         with tempfile.TemporaryDirectory() as root:

@@ -28,6 +28,7 @@ import urllib.request
 import numpy as np
 
 from . import sources
+from ..core import dem_store
 
 _USER_AGENT = "Quick Landscape Analysis Explorer (QGIS plugin)"
 
@@ -106,6 +107,19 @@ class RemoteDemError(Exception):
     """A message for the user."""
 
 
+class _CutOffError(RemoteDemError):
+    """A download that ended before all of it came."""
+
+
+def _check_length(size, received):
+    """http.client ends a read in blocks without an error when the
+    connection is cut midway: compare with the length announced."""
+    if size is not None and received != size:
+        raise _CutOffError(
+            f"The download was cut off ({received} of {size} bytes)."
+        )
+
+
 def _http_download(
     ctx,
     url,
@@ -124,16 +138,20 @@ def _http_download(
         open(dest, "wb") as f,
     ):
         ctype = r.headers.get("Content-Type", "")
+        size = _content_length(r.headers.get("Content-Length"))
+        received = 0
         if on_headers is not None:
-            on_headers(_content_length(r.headers.get("Content-Length")))
+            on_headers(size)
         while True:
             ctx.check()
             chunk = r.read(65536)
             if not chunk:
                 break
             f.write(chunk)
+            received += len(chunk)
             if on_bytes is not None:
                 on_bytes(len(chunk))
+    _check_length(size, received)
     if not any(a in ctype.lower() for a in accept):
         try:
             with open(dest, "rb") as f:
@@ -169,11 +187,23 @@ def _wait_for_retry(ctx, seconds):
 
 
 def _download_with_retries(ctx, download, url, dest, **kwargs):
-    """Retry temporary service failures; keep other HTTP errors unchanged."""
+    """Retry temporary service failures and downloads cut off midway; keep
+    other HTTP errors unchanged."""
     for attempt in range(_HTTP_RETRIES + 1):
         ctx.check()
         try:
-            return download(ctx, url, dest, **kwargs)
+            result = download(ctx, url, dest, **kwargs)
+            if not dem_store.is_whole(dest):
+                raise _CutOffError("The download was cut off.")
+            return result
+        except (_CutOffError, http.client.IncompleteRead) as error:
+            if attempt == _HTTP_RETRIES:
+                raise _CutOffError("The download was cut off.") from error
+            ctx.report(
+                "The DEM download was cut off; trying again "
+                f"({attempt + 1}/{_HTTP_RETRIES})…"
+            )
+            _wait_for_retry(ctx, 2**attempt)
         except urllib.error.HTTPError as error:
             if (
                 error.code not in _RETRYABLE_HTTP_CODES
@@ -276,10 +306,10 @@ class _DownloadConnections:
                     None,
                 )
             ctype = response.getheader("Content-Type", "")
+            size = _content_length(response.getheader("Content-Length"))
+            received = 0
             if on_headers is not None:
-                on_headers(
-                    _content_length(response.getheader("Content-Length"))
-                )
+                on_headers(size)
             with open(dest, "wb") as output:
                 while True:
                     ctx.check()
@@ -287,8 +317,10 @@ class _DownloadConnections:
                     if not chunk:
                         break
                     output.write(chunk)
+                    received += len(chunk)
                     if on_bytes is not None:
                         on_bytes(len(chunk))
+            _check_length(size, received)
         except (
             http.client.RemoteDisconnected,
             http.client.CannotSendRequest,
@@ -1053,7 +1085,12 @@ def _fetch_de_tiles(ctx, spec, bbox, out_dir, store=None, kept=None):
                         try:
                             dest = os.path.join(incoming, name)
                             try:
-                                fallback_connections.download(ctx, url, dest)
+                                _download_with_retries(
+                                    ctx,
+                                    fallback_connections.download,
+                                    url,
+                                    dest,
+                                )
                             except urllib.error.HTTPError as error:
                                 if error.code == 404:
                                     # A missing newest survey may have an older

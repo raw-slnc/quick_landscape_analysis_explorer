@@ -1389,19 +1389,30 @@ class LandscapeExplorerDialog(QDialog):
     def _build_export_box(self):
         box = QGroupBox(tr("Export", "エクスポート"))
         grid = QGridLayout(box)
-        self.exportLayoutButton = QPushButton(
-            tr("Print layout", "印刷レイアウト"), box
-        )
+        # As the image button: it names its page size, and the button at its
+        # right switches the size, remembered for the next time.
+        self.exportLayoutButton = QPushButton(box)
         self.exportLayoutButton.setToolTip(
             tr(
                 'Make a QGIS print layout of this analysis (map, legend, '
                 'scale bar) '
-                "and open it, for PDFs and printing.",
+                "and open it, for PDFs and printing. The button at the right "
+                "switches the page size.",
                 "この解析のQGIS印刷レイアウト（地図・凡例・縮尺記号など）を作って開きます。"
-                "PDFや印刷に使います。",
+                "PDFや印刷に使います。ページの大きさは右のボタンで切り替えます。",
             )
         )
         self.exportLayoutButton.clicked.connect(self._export_print_layout)
+        self.layoutPaperButton = StickyToolTipButton(box)
+        self.layoutPaperButton.setIcon(
+            QgsApplication.getThemeIcon("/mActionRefresh.svg")
+        )
+        self.layoutPaperButton.clicked.connect(self._next_layout_paper)
+        self._update_layout_button()
+        layout_cell = QHBoxLayout()
+        layout_cell.setSpacing(4)
+        layout_cell.addWidget(self.exportLayoutButton, 1)
+        layout_cell.addWidget(self.layoutPaperButton)
         self.exportGeoPdfButton = QPushButton(tr("GeoPDF", "GeoPDF"), box)
         self.exportGeoPdfButton.setToolTip(
             tr(
@@ -1458,7 +1469,7 @@ class LandscapeExplorerDialog(QDialog):
         grid.addWidget(self.exportGeoPdfButton, 0, 0)
         grid.addLayout(image_cell, 0, 1)
         grid.addWidget(self.exportLayersButton, 1, 0)
-        grid.addWidget(self.exportLayoutButton, 1, 1)
+        grid.addLayout(layout_cell, 1, 1)
         # One resolution each, in the columns of their buttons. A QGIS print
         # layout keeps its own export resolution (300 dpi unless changed).
 
@@ -2666,14 +2677,22 @@ class LandscapeExplorerDialog(QDialog):
         project = QgsProject.instance()
         layers = []
         analysis = []
-        # The preview's order: optional 1, optional 2, overlay, analysis,
-        # base map.
-        for combo in [c for _key, c in self._optional_layer_combos()] + [
-            self.overlayLayerCombo
-        ]:
-            layer = combo.currentLayer()
-            if layer is not None and layer not in layers:
+        # As the preview (_update_preview_layers): the same order (optional 1,
+        # optional 2, overlay, analysis, base map), without the layers turned
+        # off.
+        overlay = _shown_in_layer_panel(self.overlayLayerCombo.currentLayer())
+        base_map = _shown_in_layer_panel(self.baseMapCombo.currentLayer())
+        for _key, combo in self._optional_layer_combos():
+            layer = _shown_in_layer_panel(combo.currentLayer())
+            if (
+                layer is not None
+                and layer is not overlay
+                and layer is not base_map
+                and layer not in layers
+            ):
                 layers.append(layer)
+        if overlay is not None and overlay not in layers:
+            layers.append(overlay)
         for layer_id in self.managementPanel.checkedLayerIds():
             layer = project.mapLayer(layer_id)
             if layer is not None and layer not in layers:
@@ -2682,9 +2701,8 @@ class LandscapeExplorerDialog(QDialog):
                 # legend.
                 if not layer.customProperty(ORTHOPHOTO_PROPERTY):
                     analysis.append(layer)
-        layer = self.baseMapCombo.currentLayer()
-        if layer is not None and layer not in layers:
-            layers.append(layer)
+        if base_map is not None and base_map not in layers:
+            layers.append(base_map)
         return layers, analysis
 
     def _export_print_layout(self, *args):
@@ -2731,6 +2749,38 @@ class LandscapeExplorerDialog(QDialog):
                 "The print layout was not made.",
                 "印刷レイアウトの作成を取り消しました。",
             )
+        )
+
+    def _next_layout_paper(self, *args):
+        """Switch the print layout's page size in a loop (LAYOUT_PAPERS)."""
+
+        del args
+        paper = stored_layout_paper()
+        paper = LAYOUT_PAPERS[
+            (LAYOUT_PAPERS.index(paper) + 1) % len(LAYOUT_PAPERS)
+        ]
+        QgsSettings().setValue(LAYOUT_PAPER_KEY, paper)
+        self._update_layout_button()
+        # Pressing hid the tooltip: show it again with the new size.
+        self.layoutPaperButton.showStickyToolTip()
+
+    def _update_layout_button(self):
+        paper = stored_layout_paper()
+        self.exportLayoutButton.setText(
+            tr("Print layout: {}", "印刷レイアウト：{}").format(paper)
+        )
+        self.layoutPaperButton.setToolTip(
+            tr(
+                "Switch the page size of the print layout: {}",
+                "印刷レイアウトのページの大きさを切り替えます：{}",
+            ).format(" → ".join(LAYOUT_PAPERS))
+            + "\n"
+            + tr(
+                "Now {}. The text stays the same size: a larger page has a "
+                "larger map and more room for the legend and the notes.",
+                "いまは {} です。文字の大きさは同じなので、大きいページほど地図が"
+                "大きくなり、凡例や説明の入る場所も増えます。",
+            ).format(paper)
         )
 
     def _next_image_format(self, *args):
@@ -4255,6 +4305,9 @@ class LandscapeExplorerDialog(QDialog):
         self.refreshAnalysesButton.setFixedSize(combo_height, combo_height)
         self.imageFormatButton.setFixedHeight(
             self.exportImageButton.sizeHint().height()
+        )
+        self.layoutPaperButton.setFixedHeight(
+            self.exportLayoutButton.sizeHint().height()
         )
         for button, _in_use in self._visibility_buttons():
             button.setFixedHeight(button._combo.sizeHint().height())
@@ -8039,10 +8092,6 @@ class LandscapeExplorerDialog(QDialog):
                 layer.setCustomProperty(EXCLUDES_PROPERTY, item["excludes"])
             if item.get("legend"):
                 layer.setCustomProperty(LEGEND_PDF_PROPERTY, item["legend"])
-            if item.get("legend_page"):
-                # A legend too long for the page with the map: a print layout
-                # gives it a page of its own.
-                layer.setCustomProperty(LEGEND_PAGE_PROPERTY, True)
             if item.get("credit"):
                 # Its credit, for a print layout with it on the map, and in
                 # the layer's metadata (with the year of the data).
@@ -8820,11 +8869,19 @@ WINDOW_GEOMETRY_KEY = "qlae/window_geometry"
 WINDOW_MAXIMIZED_KEY = "qlae/window_maximized"
 
 PRINT_LAYOUT_NAME = "Quick Landscape Analysis Explorer"
+# Regional layers the print layout knows by their files (also once exported,
+# without the plugin's properties).
+VALLEY_FLOW_FILE = "valley_flow.tif"
+CS_VALLEY_FILES = ("cs_valley_high.tif", "cs_valley_low.tif")
+# The narrowest (mm) the area summary is placed, and the width the legend
+# leaves it beside itself (its longest line unwrapped).
+SUMMARY_MIN_W = 55.0
+SUMMARY_ROOM_W = 68.0
+# The narrowest (mm) the note on the CS Valley under the legend is wrapped.
+VALLEY_NOTE_MIN_W = 42.0
 # A regional layer's credit ([en, ja] as JSON): a print layout lists it when
 # the layer is on its map.
 LAYER_CREDIT_PROPERTY = "qlae/credit"
-# A regional layer whose legend a print layout puts on a page of its own.
-LEGEND_PAGE_PROPERTY = "qlae/legend_page"
 # The member of the analysis ZIP holding a legend PDF of the layer's default
 # style (terrain/legend_pdf.py), written beside a GeoPDF that shows it.
 LEGEND_PDF_PROPERTY = "qlae/legend_pdf"
@@ -8844,8 +8901,19 @@ _IMAGE_EXTENSIONS = {
     "TIF": (".tif", ".tiff"),
 }
 IMAGE_FORMAT_KEY = "qlae/image_format"
+# The page sizes of the print layout, in the order of its switch button
+# (names of PAPER_SIZES_MM; the first is the default).
+LAYOUT_PAPERS = ("A4", "A3")
+LAYOUT_PAPER_KEY = "qlae/print_layout_paper"
 # The analysis checks as last chosen (+ the output key, or "regional").
 ANALYSIS_CHECK_KEY = "qlae/analysis_check/"
+
+
+def stored_layout_paper():
+    """The print layout's page size chosen last time."""
+
+    name = QgsSettings().value(LAYOUT_PAPER_KEY, LAYOUT_PAPERS[0], type=str)
+    return name if name in LAYOUT_PAPERS else LAYOUT_PAPERS[0]
 
 
 def _stored_image_format():
@@ -8911,12 +8979,14 @@ def make_print_layout(
     """Ask once, then make the plugin's one print layout and open it.
 
     Used by the Print layout button and by the layer panel menu of exported
-    groups. Returns the text for the status, or None when cancelled.
+    groups; the page size is the one chosen at the button. Returns the text
+    for the status, or None when cancelled.
     """
+    paper = stored_layout_paper()
     manager = QgsProject.instance().layoutManager()
     # The plugin keeps one print layout: each analysis replaces the last.
     existing = manager.layoutByName(PRINT_LAYOUT_NAME)
-    guide = _print_layout_guide(name)
+    guide = _print_layout_guide(name, paper)
     question = guide
     if existing is not None:
         previous = existing.customProperty("qlae/analysis_name", "") or "?"
@@ -8955,6 +9025,7 @@ def make_print_layout(
             credits,
             summary,
             base_map,
+            paper,
         )
     except Exception as error:  # noqa: BLE001 - keep the old layout
         return tr(
@@ -8972,26 +9043,26 @@ def make_print_layout(
     # The same guide, with "made" for "make".
     return (
         tr(
-            "Made the print layout of “{}” (layout name: {}).",
-            "解析「{}」の印刷レイアウトを作りました（レイアウト名：{}）。",
-        ).format(name, PRINT_LAYOUT_NAME)
+            "Made the {} print layout of “{}” (layout name: {}).",
+            "{}の印刷レイアウトを作りました：解析「{}」（レイアウト名：{}）。",
+        ).format(paper, name, PRINT_LAYOUT_NAME)
         + "\n"
         + guide.split("\n", 1)[1]
     )
 
 
-def _print_layout_guide(name):
+def _print_layout_guide(name, paper):
     """What a print layout of the analysis shows, before it is made."""
 
     return tr(
-        "Make the print layout of the analysis “{}”.\n"
+        "Make the {} print layout of the analysis “{}”.\n"
         "A print layout draws the layers as they look in the main map.\n"
         'Use it as it is, or change the look with the layer settings in '
         'the main map.',
-        "解析「{}」の印刷レイアウトを作ります。\n"
+        "{}の印刷レイアウトを作ります：解析「{}」\n"
         "印刷レイアウトは、メイン画面のレイヤーと同じ見た目で描かれます。\n"
         "このまま使うことも、メイン画面のレイヤーの設定で見た目を変えることもできます。",
-    ).format(name)
+    ).format(paper, name)
 
 
 def _layout_description(manifest):
@@ -9518,12 +9589,15 @@ def _build_print_layout(
     credits,
     summary=None,
     base_map=None,
+    paper="A4",
 ):
-    """A4 print layout: the A-series map with blocks of information.
+    """Print layout on ``paper``: the A-series map with blocks of
+    information. The text keeps its size on every paper; the map and the
+    room for the blocks grow with the page.
 
-    Portrait analysis: A4 landscape page, map on the left, the blocks on the
+    Portrait analysis: landscape page, map on the left, the blocks on the
     right (title, description, legend, comment, scale bar and credits).
-    Landscape analysis: A4 portrait page, map on top; below it the title,
+    Landscape analysis: portrait page, map on top; below it the title,
     description and comment on the left, the legend on the right, and the
     scale bar and credits along the bottom. Positions are computed so the
     blocks never run into each other.
@@ -9552,12 +9626,13 @@ def _build_print_layout(
     layout.initializeDefaults()
     layout.setName(name)
     page = layout.pageCollection().page(0)
+    short, long_ = (float(side) for side in PAPER_SIZES_MM[paper])
     if landscape:
-        page_w, page_h = 210.0, 297.0
+        page_w, page_h = short, long_
         map_w = page_w - 2 * margin
         map_h = map_w / ratio
     else:
-        page_w, page_h = 297.0, 210.0
+        page_w, page_h = long_, short
         map_h = page_h - 2 * margin
         map_w = map_h / ratio
     page.setPageSize(QgsLayoutSize(page_w, page_h))
@@ -9744,24 +9819,26 @@ def _build_print_layout(
     else:
         legend_top, legend_bottom = cursor, comment_y - gap
 
-    # Legend in the space left; two columns when one is too tall.
-    legend = QgsLayoutItemLegend(layout)
-    legend.setTitle(tr("Legend", "凡例"))
-    _small_legend(legend)
-    legend.setLinkedMap(map_item)
-    legend.setAutoUpdateModel(False)
-    root = legend.model().rootGroup()
-    root.clear()
-    own_pages = []
+    # Legend in the space left: the lines (contours, catchments, valley flow)
+    # in the left column, the slope in the right; one column when that is
+    # not wide enough. The classes of published data (areas filled or
+    # hatched) go on the data sheet after the page, whatever is drawn with
+    # them.
+    sheet_layers = []
+    lines = []
+    areas = []
     for layer in legend_layers:
-        if layer.customProperty(LEGEND_PAGE_PROPERTY, False):
-            own_pages.append(layer)  # its legend on a page of its own, below
+        if _paints_areas(layer):
+            sheet_layers.append(layer)
             continue
-        covering = (
-            _colour_mixing_layers(layer, beside_base_map)
-            if _mixes_colours(layer)
-            else []
-        )
+        if not _mixes_colours(layer):
+            if (
+                layer.type() == Qgis.LayerType.Vector
+                or _file_name(layer) == VALLEY_FLOW_FILE
+            ):
+                lines.append(layer)
+            continue
+        covering = _colour_mixing_layers(layer, beside_base_map)
         if covering:
             # Its colours mix with theirs on the map (the NAP colouring over
             # the slope): its legend would not match what is seen.
@@ -9771,31 +9848,87 @@ def _build_print_layout(
                 )
             )
             continue
-        # Hillshade, CS Map and DEM have no legend worth printing (bands).
-        if (
-            layer.type() == Qgis.LayerType.Vector
-            or "slope_deg" in layer.source()
-        ):
-            _add_legend_layer(legend, root.addLayer(layer), layer)
-    has_legend = bool(root.findLayers())
-    if has_legend:
-        layout.addLayoutItem(legend)
-        legend.attemptMove(QgsLayoutPoint(right_x, legend_top))
+        # CS Map and DEM have no legend worth printing (bands).
+        if "slope_deg" in layer.source():
+            areas.append(layer)
+    valley_note = (
+        tr(
+            "Blue areas: valleys stressed by the CS Valley. The colours "
+            "there do not match the legend.",
+            "青い所は沢地形の強調です。\n"
+            "その部分の色は凡例と合いません。",
+        )
+        if any(_file_name(layer) in CS_VALLEY_FILES for layer in layers)
+        else ""
+    )
+    room_w = page_w - margin - right_x
+    if summary and not landscape:
+        room_w -= SUMMARY_ROOM_W + 3 * gap  # the summary beside it
+    room_h = legend_bottom - legend_top
 
-    def legend_height():
+    legend = QgsLayoutItemLegend(layout)
+    # One item, filled again for each try: an item left out of the layout
+    # is not safe to delete with it.
+    layout.addLayoutItem(legend)
+    legend.setTitle(tr("Legend", "凡例"))
+    _small_legend(legend)
+    legend.setLinkedMap(map_item)
+    legend.setAutoUpdateModel(False)
+
+    def fill_legend(shown_lines, shown_areas, columns):
+        """Fill the legend; (width, height, height of the note under it,
+        whether it all fits)."""
+        item = legend
+        root = item.model().rootGroup()
+        root.clear()
+        for layer in shown_lines:
+            _add_legend_layer(item, root.addLayer(layer), layer)
+        for index, layer in enumerate(shown_areas):
+            node = root.addLayer(layer)
+            _add_legend_layer(item, node, layer)
+            if index == 0 and columns > 1:
+                node.setCustomProperty("legend/column-break", "1")
+        item.setColumnCount(columns)
+        item.setSplitLayer(False)
         # The item's own size is only known once drawn; measure it here.
         context = QgsLayoutUtils.createRenderContextForLayout(layout, None)
+        size = QgsLegendRenderer(
+            item.model(), item.legendSettings()
+        ).minimumSize(context)
+        width, height = size.width(), size.height()
+        note = 0.0
+        if valley_note and shown_areas:
+            width = max(width, min(room_w, VALLEY_NOTE_MIN_W))
+            note = _text_height_mm(valley_note, 7, width) + 1.0
         return (
-            QgsLegendRenderer(legend.model(), legend.legendSettings())
-            .minimumSize(context)
-            .height()
+            width, height, note, width <= room_w and height + note <= room_h
         )
 
+    has_legend = bool(lines or areas)
+    legend_w = legend_h = note_h = 0.0
     if has_legend:
-        if legend_height() > legend_bottom - legend_top:
-            legend.setColumnCount(2)
-            legend.setSplitLayer(True)
+        fits = False
+        if lines and areas:
+            legend_w, legend_h, note_h, fits = fill_legend(lines, areas, 2)
+        if not fits:
+            legend_w, legend_h, note_h, fits = fill_legend(lines, areas, 1)
+    if not has_legend:
+        layout.removeLayoutItem(legend)
+        legend_w = legend_h = 0.0
+    else:
+        legend.attemptMove(QgsLayoutPoint(right_x, legend_top))
         legend.adjustBoxSize()
+        _layout_log(
+            "Legend: {} column(s), {:.1f} x {:.1f} mm, room {:.1f} x "
+            "{:.1f} mm".format(
+                legend.columnCount(), legend_w, legend_h, room_w, room_h
+            )
+        )
+        if note_h:
+            text_label(
+                valley_note, 7, right_x, legend_top + legend_h + 1.0, legend_w
+            )
+            legend_h += note_h
     summary_bottom = comment_y - gap
     if landscape:
         # The comment goes under the legend when it fits there, leaving the
@@ -9803,7 +9936,7 @@ def _build_print_layout(
         right_w = page_w - margin - right_x
         if (
             legend_top
-            + (legend_height() if has_legend else 0.0)
+            + legend_h
             + gap
             + comment_h
             <= bottom
@@ -9812,17 +9945,11 @@ def _build_print_layout(
             comment.attemptResize(QgsLayoutSize(right_w, comment_h))
             summary_bottom = bottom
 
-    # Summary of the area: right of the legend (A4 landscape page) or under
-    # the description (A4 portrait page). Left out when it does not fit.
+    # Summary of the area: right of the legend (landscape page) or under
+    # the description (portrait page). Left out when it does not fit.
     if summary:
-        context = QgsLayoutUtils.createRenderContextForLayout(layout, None)
-        legend_w = (
-            QgsLegendRenderer(legend.model(), legend.legendSettings())
-            .minimumSize(context)
-            .width()
-            if has_legend
-            else -3 * gap
-        )
+        if not has_legend:
+            legend_w = -3 * gap
         if landscape:
             box_x, box_y, box_w = left_x, cursor, left_w
             box_bottom = summary_bottom
@@ -9842,11 +9969,12 @@ def _build_print_layout(
                 box_bottom,
             )
         )
-        if box_w < 55.0:
+        if box_w < SUMMARY_MIN_W:
             _layout_log(
-                "Area summary: not placed, the box is under 55 mm wide"
+                "Area summary: not placed, the box is under {:g} mm "
+                "wide".format(SUMMARY_MIN_W)
             )
-        if box_w >= 55.0:
+        else:
             placed_locator = _add_area_summary(
                 layout,
                 summary,
@@ -9867,21 +9995,23 @@ def _build_print_layout(
             credits_item.setText(
                 credits_item.text().replace("\n" + locator_credit, "")
             )
-    for layer in own_pages:
-        covering = _colour_mixing_layers(layer, layers)
-        if covering:
-            # Its colours mix with theirs on the map: a legend of its own
-            # colours would not match what is seen.
-            _layout_log(
-                "Legend page: {} left out, drawn with {}".format(
-                    layer.name(), ", ".join(other.name() for other in covering)
-                )
-            )
-            continue
-        _add_legend_page(
-            layout, map_item, layer, name, page_w, page_h, margin, text_label
+    if sheet_layers:
+        _add_data_sheet(
+            layout,
+            map_item,
+            sheet_layers,
+            name,
+            page_w,
+            page_h,
+            margin,
+            text_label,
         )
     return layout
+
+
+def _file_name(layer):
+    """The name of the file a layer reads."""
+    return os.path.basename(layer.source().split("|")[0])
 
 
 def _colour_mixing_layers(layer, layers):
@@ -9896,30 +10026,67 @@ def _colour_mixing_layers(layer, layers):
 
 def _mixes_colours(layer):
     """Whether a layer's colours mix with others' on the map: rasters and
-    filled areas, but not the hillshade (it only darkens) nor lines, points
-    and areas drawn as outlines only (the catchments)."""
-    from qgis.core import QgsRenderContext
-
+    filled areas, but not the hillshade (it only darkens), the valley flow
+    (thin lines along the valleys, the rest not drawn), the CS Valley (it
+    stresses the valleys: the legend says so, CS_VALLEY_FILES) nor lines,
+    points and areas drawn as outlines or hatched only (the catchments, the
+    German tree species: what is under them shows between the lines)."""
     if layer.customProperty(OUTPUT_KEY_PROPERTY, "") == "hillshade" or (
-        os.path.basename(layer.source().split("|")[0]) == "hillshade.tif"
+        _file_name(layer)
+        in ("hillshade.tif", VALLEY_FLOW_FILE) + CS_VALLEY_FILES
     ):
         return False
     if layer.type() == Qgis.LayerType.Vector:
         if layer.geometryType() != Qgis.GeometryType.Polygon:
             return False
-        renderer = layer.renderer()
-        symbols = (
-            renderer.symbols(QgsRenderContext())
-            if renderer is not None
-            else []
-        )
+        symbols = _symbols(layer)
         if symbols and all(not _symbol_fills(symbol) for symbol in symbols):
             return False
     return True
 
 
-def _symbol_fills(symbol):
-    """Whether a fill symbol paints its inside."""
+def _symbols(layer):
+    """The symbols a vector layer is drawn with."""
+    from qgis.core import QgsRenderContext
+
+    renderer = layer.renderer()
+    return (
+        renderer.symbols(QgsRenderContext()) if renderer is not None else []
+    )
+
+
+def _paints_areas(layer):
+    """Whether a layer is polygons filled or hatched (published data: the
+    forest mesh, the tree species, ...), not outlines only."""
+    return (
+        layer.type() == Qgis.LayerType.Vector
+        and layer.geometryType() == Qgis.GeometryType.Polygon
+        and any(_symbol_fills(symbol, True) for symbol in _symbols(layer))
+    )
+
+
+def _blends(layer):
+    """Whether what is under a layer's fills shows through them (its colours
+    on the map are then not quite those of its legend)."""
+    normal = QPainter.CompositionMode.CompositionMode_SourceOver
+    return _mixes_colours(layer) and (
+        layer.blendMode() != normal
+        or layer.opacity() < 1.0
+        or any(
+            symbol.opacity() < 1.0
+            or any(
+                part.layerType() == "SimpleFill"
+                and 0 < part.fillColor().alpha() < 255
+                for part in symbol.symbolLayers()
+            )
+            for symbol in _symbols(layer)
+        )
+    )
+
+
+def _symbol_fills(symbol, hatched=False):
+    """Whether a fill symbol paints its inside; ``hatched``: a hatching
+    counts too."""
     for index in range(symbol.symbolLayerCount()):
         symbol_layer = symbol.symbolLayer(index)
         color = (
@@ -9934,6 +10101,9 @@ def _symbol_fills(symbol):
                 and color.alpha() > 0
             ):
                 return True
+        elif symbol_layer.layerType() == "LinePatternFill":
+            if hatched:
+                return True
         elif symbol_layer.layerType() not in (
             "SimpleLine",
             "GeometryGenerator",
@@ -9946,7 +10116,7 @@ def _symbol_fills(symbol):
             if (
                 sub is not None
                 and sub.type() == Qgis.SymbolType.Fill
-                and _symbol_fills(sub)
+                and _symbol_fills(sub, hatched)
             ):
                 return True
     return False
@@ -9985,16 +10155,31 @@ def _legend_keys_on_map(layer, map_item):
         return keys
     except Exception as error:  # noqa: BLE001 - the whole legend then
         _layout_log(
-            "Legend page: classes on the map not worked out: {}".format(error)
+            "Data sheet: classes on the map not worked out: {}".format(error)
         )
         return None
 
 
-def _add_legend_page(
-    layout, map_item, layer, name, page_w, page_h, margin, text_label
+def _legend_keys(legend, node):
+    """The classes (rule keys) of a legend layer, in the legend's order."""
+    from qgis.core import QgsLayerTreeModelLegendNode
+
+    return [
+        legend_node.data(
+            QgsLayerTreeModelLegendNode.LegendNodeRoles.RuleKeyRole
+        )
+        for legend_node in legend.model().layerLegendNodes(node)
+    ]
+
+
+def _add_data_sheet(
+    layout, map_item, layers, name, page_w, page_h, margin, text_label
 ):
-    """A page of its own for a long legend (the Dutch geomorphological map):
-    only the classes on the map, in as many columns as the page needs."""
+    """Pages after the map with the legends of the published data on it (the
+    tree species, the forest mesh, ...): only the classes on the map, in two
+    columns where they are narrow enough (more when the page needs them).
+    The layers share a page; one without room goes on the next, and one
+    longer than a page is continued."""
     from qgis.core import (
         QgsLayoutItemLegend,
         QgsLayoutItemPage,
@@ -10002,68 +10187,134 @@ def _add_legend_page(
         QgsLayoutSize,
         QgsLayoutUtils,
         QgsLegendRenderer,
+        QgsMapLayerLegendUtils,
     )
 
-    page = QgsLayoutItemPage(layout)
-    page.setPageSize(QgsLayoutSize(page_w, page_h))
-    layout.pageCollection().addPage(page)
-    index = layout.pageCollection().pageCount() - 1
-    title, title_h = text_label(
-        tr("Legend: {} ({})", "凡例：{}（{}）").format(layer.name(), name),
-        12,
-        margin,
-        margin,
-        page_w - 2 * margin,
-        bold=True,
+    on_map = {layer.id(): _legend_keys_on_map(layer, map_item)
+              for layer in layers}
+    # (None: not worked out, all its classes.)
+    waiting = [
+        (layer, None) for layer in layers if on_map[layer.id()] != set()
+    ]
+    blended = [
+        layer.name() for layer, _keys in waiting if _blends(layer)
+    ]
+    note = (
+        tr(
+            "{}: drawn over other maps, its colours on the map differ a "
+            "little from these.",
+            "{}：地図では下の図と色が重なるため、この色と少し違って見えます。",
+        ).format(tr(", ", "、").join(blended))
+        if blended
+        else ""
     )
-    title.attemptMove(QgsLayoutPoint(margin, margin), page=index)
-    legend = QgsLayoutItemLegend(layout)
-    legend.setTitle("")
-    _small_legend(legend)
-    legend.setLinkedMap(map_item)
-    legend.setAutoUpdateModel(False)
-    root = legend.model().rootGroup()
-    root.clear()
-    node = root.addLayer(layer)
-    _add_legend_layer(legend, node, layer)
-    # Only the classes of the features on the map (worked out here, so the
-    # columns are counted for them, not for all the classes).
-    shown = _legend_keys_on_map(layer, map_item)
-    if shown is not None:
-        from qgis.core import (
-            QgsLayerTreeModelLegendNode,
-            QgsMapLayerLegendUtils,
-        )
-
-        nodes = legend.model().layerLegendNodes(node)
-        keep = [
-            position
-            for position, legend_node in enumerate(nodes)
-            if legend_node.data(
-                QgsLayerTreeModelLegendNode.LegendNodeRoles.RuleKeyRole
-            )
-            in shown
-        ]
-        QgsMapLayerLegendUtils.setLegendNodeOrder(node, keep)
-        legend.model().refreshLayerLegend(node)
-    layout.addLayoutItem(legend)
-    top = margin + title_h + 3.0
-    legend.attemptMove(QgsLayoutPoint(margin, top), page=index)
-    room = page_h - margin - top
     context = QgsLayoutUtils.createRenderContextForLayout(layout, None)
-    height = (
-        QgsLegendRenderer(legend.model(), legend.legendSettings())
-        .minimumSize(context)
-        .height()
-    )
-    legend.setColumnCount(max(1, min(4, math.ceil(height / room))))
-    legend.setSplitLayer(True)
-    legend.adjustBoxSize()
-    _layout_log(
-        "Legend page: {}, {:.1f} mm in one column, {} column(s)".format(
-            layer.name(), height, legend.columnCount()
+    room_w = page_w - 2 * margin
+
+    def fill(legend, parts, columns, split):
+        """The legend with ``parts`` [(layer, classes or None)], ``split``:
+        a layer may go on in the next column; (width, height, the classes of
+        the last layer)."""
+        root = legend.model().rootGroup()
+        root.clear()
+        keys = []
+        for layer, wanted in parts:
+            node = root.addLayer(layer)
+            _add_legend_layer(legend, node, layer)
+            every = _legend_keys(legend, node)
+            if wanted is None:
+                shown = on_map[layer.id()]
+                wanted = [
+                    key for key in every if shown is None or key in shown
+                ]
+            keys = wanted
+            QgsMapLayerLegendUtils.setLegendNodeOrder(
+                node, [every.index(key) for key in wanted]
+            )
+            legend.model().refreshLayerLegend(node)
+        legend.setColumnCount(columns)
+        legend.setSplitLayer(split)
+        size = QgsLegendRenderer(
+            legend.model(), legend.legendSettings()
+        ).minimumSize(context)
+        return size.width(), size.height(), keys
+
+    def fit(legend, parts, room_h):
+        """The (columns, split) that hold ``parts``: the fewest columns from
+        two, each layer whole in one when possible (None: none do)."""
+        for columns in (2, 3, 4, 1):
+            for split in (False, True) if len(parts) > 1 else (True,):
+                width, height, _keys = fill(legend, parts, columns, split)
+                if width <= room_w and height <= room_h:
+                    return columns, split
+        return None
+
+    while waiting:
+        page = QgsLayoutItemPage(layout)
+        page.setPageSize(QgsLayoutSize(page_w, page_h))
+        layout.pageCollection().addPage(page)
+        index = layout.pageCollection().pageCount() - 1
+        top = margin
+        for text, size, bold in (
+            (tr("Legend: {}", "凡例：{}").format(name), 12, True),
+            (note, 8, False),
+        ):
+            if text:
+                label, height = text_label(
+                    text, size, margin, top, room_w, bold=bold
+                )
+                label.attemptMove(QgsLayoutPoint(margin, top), page=index)
+                top += height + 1.0
+        top += 2.0
+        room_h = page_h - margin - top
+        legend = QgsLayoutItemLegend(layout)
+        # In the layout from the start: an item left out of it is not safe
+        # to delete with it.
+        layout.addLayoutItem(legend)
+        legend.setTitle("")
+        _small_legend(legend)
+        legend.setColumnSpace(12.0)
+        legend.setLinkedMap(map_item)
+        legend.setAutoUpdateModel(False)
+
+        parts, shape = [], (1, False)
+        while waiting:
+            tried = fit(legend, parts + waiting[:1], room_h)
+            if not tried:
+                break
+            parts.append(waiting.pop(0))
+            shape = tried
+        if not parts:
+            # One layer longer than a page: as many classes as fit (at least
+            # one), the rest on the next page.
+            layer, wanted = waiting.pop(0)
+            _width, _height, keys = fill(legend, [(layer, wanted)], 1, False)
+            low, high = 1, len(keys)
+            while low < high:
+                middle = (low + high + 1) // 2
+                if fit(legend, [(layer, keys[:middle])], room_h):
+                    low = middle
+                else:
+                    high = middle - 1
+            parts = [(layer, keys[:low])]
+            shape = fit(legend, parts, room_h) or (1, False)
+            if keys[low:]:
+                waiting.insert(0, (layer, keys[low:]))
+        width, height, _keys = fill(legend, parts, *shape)
+        legend.attemptMove(QgsLayoutPoint(margin, top), page=index)
+        legend.adjustBoxSize()
+        _layout_log(
+            "Data sheet: page {}, {}, {} column(s), {:.1f} x {:.1f} mm, room "
+            "{:.1f} x {:.1f} mm".format(
+                index + 1,
+                ", ".join(layer.name() for layer, _keys in parts),
+                shape[0],
+                width,
+                height,
+                room_w,
+                room_h,
+            )
         )
-    )
 
 
 def _add_area_summary(
@@ -10152,7 +10403,7 @@ def _add_area_summary(
         locator_w = locator_h * LOCATOR_SIZE_MM[0] / LOCATOR_SIZE_MM[1]
     if locator is not None and locator_h < 30.0:
         locator = None
-    # Too high for the room (under the description on an A4 portrait
+    # Too high for the room (under the description on a portrait
     # page): the same table turned on its side, the classes across in three
     # rows (classes, area, share), the whole width; smaller type only after
     # that, down to 6 pt (fonts measure a little larger on some systems).
@@ -10734,6 +10985,10 @@ _TERRAIN_PATTERNS_JA = (
     ),
     (r"Fetching (.+)… (\d+)/(\d+)", r"\1を取得しています… \2/\3"),
     (
+        r"The DEM download was cut off; trying again \((\d+)/(\d+)\)…",
+        r"DEMのダウンロードが途中で切れました。やり直しています（\1/\2）…",
+    ),
+    (
         ('DEM transfer: ([\\d.]+) MB / calculating total; (\\d+)/(\\d+) '
          'downloaded, (\\d+) reused, (\\d+) active\\.'),
         r"DEM受信：\1 MB／総量を計算中、取得 \2/\3 枚・再利用 \4 枚・取得中 \5 本",
@@ -10874,6 +11129,17 @@ _TERRAIN_ERROR_PATTERNS_JA = (
     (
         r"Unsupported elevation unit: (.+)\. Supply elevations in metres\.",
         r"標高の単位（\1）に対応していません。メートル単位の標高を用意してください。",
+    ),
+    (
+        r"The download was cut off.*",
+        r"ダウンロードが途中で切れました。"
+        r"通信の状態を確かめて、もう一度実行してください。",
+    ),
+    (
+        r"A DEM tile kept in the QLAE folder is damaged: ([^\n]+)\n.*",
+        r"QLAEフォルダに保存したDEMのタイルが壊れています：\1\n"
+        r"QLAEフォルダではなく元の取得元を選んで、もう一度実行してください。"
+        r"タイルを取り直して置き換えます。",
     ),
     (r"File not found: (.+)", r"ファイルが見つかりません：\1"),
     (r"Cannot open DEM: (.+)", r"DEMを開けません：\1"),
@@ -11300,10 +11566,20 @@ def _load_packaged_style(layer, package_path, member):
 _JAPANESE_TEXT = re.compile("[぀-ヿ㐀-鿿＀-￯]")
 
 
+# The catchment style's labels (terrain/styles.py), in English only in the
+# analysis ZIPs: their Japanese.
+_CATCHMENT_LABELS_JA = {
+    "whole": "完全な流域",
+    "cut by the DEM edge": "不完全な流域（DEMの端）",
+}
+
+
 def _label_in_language(label):
     """One side of a two-language legend label ("スギ / Sugi", "Erholung 1 /
     休養1"): the side with Japanese in Japanese, the other in English. Other
     labels are kept as they are."""
+    if label in _CATCHMENT_LABELS_JA:
+        return tr(label, _CATCHMENT_LABELS_JA[label])
     parts = (label or "").split(" / ")
     if len(parts) != 2:
         return label

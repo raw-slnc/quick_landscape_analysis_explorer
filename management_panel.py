@@ -5,6 +5,8 @@ The panel only lists what to show and asks to leave; the dialog owns the
 preview canvas and decides how the checked layers are drawn.
 """
 
+import os
+
 from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtWidgets import (
     QGroupBox,
@@ -48,10 +50,20 @@ EXCLUDES_PROPERTY = "qlae/excludes"
 # Valley, a regional output of Japan, is a cut-out of the CS Map).
 EXCLUSIVE_OUTPUTS = (
     frozenset(("cs_map", "slope")),
+    frozenset(("cs_map", "hillshade")),
     frozenset(("cs_map", "cs_valley")),
 )
+# The basic outputs an analysis orthophoto is not ticked together with (the
+# contours and the catchments are lines: they do not hide it).
+ORTHOPHOTO_EXCLUDES = ("cs_map", "slope", "hillshade")
+# Nor these regional layers, known by their file (so in analyses made before
+# this rule too): Japan's forest resource mesh. An analysis without an
+# orthophoto has nothing to exclude them.
+ORTHOPHOTO_EXCLUDES_FILES = ("forest_mesh.gpkg",)
 # When both of such a pair are shown in the layer panel, analysis management
-# starts with these unticked (the slope is kept, not the CS Map).
+# starts with these unticked (the slope and the hillshade are kept, not the
+# CS Map). With an
+# orthophoto, the basic outputs are: they are on from the start, it is not.
 UNTICKED_FIRST = ("cs_map",)
 # Widths of the basic and the regional columns.
 BASIC_STRETCH, REGIONAL_STRETCH = 4, 5
@@ -67,10 +79,26 @@ def _role(layer):
     )
 
 
+def _under_orthophoto(layer, other):
+    """Whether ``layer`` is one that is not ticked together with ``other``,
+    an analysis orthophoto."""
+    return bool(
+        other.customProperty(ORTHOPHOTO_PROPERTY)
+        and (
+            layer.customProperty(OUTPUT_KEY_PROPERTY) in ORTHOPHOTO_EXCLUDES
+            or os.path.basename(layer.source().split("|")[0])
+            in ORTHOPHOTO_EXCLUDES_FILES
+        )
+    )
+
+
 def exclusive(layer, other):
     """Whether only one of the two layers can be ticked: the same role (the
     basic slope and the regional fitted slope; the DEM and the DEM with its
-    holes filled), or roles whose colours mix (the CS Map and a slope)."""
+    holes filled), roles whose colours mix (the CS Map and a slope), or an
+    orthophoto and what it would be hidden by (see ORTHOPHOTO_EXCLUDES)."""
+    if _under_orthophoto(layer, other) or _under_orthophoto(other, layer):
+        return True
     first, second = _role(layer), _role(other)
     if not first or not second or layer is other:
         return False
@@ -464,17 +492,19 @@ class AnalysisManagementPanel(QWidget):
                 continue
             if not item.text(0).endswith(" ⇄"):
                 item.setText(0, item.text(0) + " ⇄")
-            item.setToolTip(
-                0,
-                tr(
-                    "Exclusive with “{}”: only one can be ticked.",
-                    "「{}」と排他です。どちらか一方だけをチェックできます。",
-                ).format(tr("”, “", "」「").join(partners)),
-            )
+            tip = tr(
+                "Cannot be ticked together with “{}”.",
+                "「{}」とは同時にチェックできません。",
+            ).format(tr("”, “", "」「").join(partners))
+            if item.data(0, _ORTHOPHOTO_ROLE):
+                tip = _orthophoto_tip() + "\n" + tip
+            item.setToolTip(0, tip)
 
     def _untick_exclusive_starts(self):
-        """Of ticked layers exclusive with each other, untick those whose role
-        is in UNTICKED_FIRST (the CS Map, when the slope is ticked too)."""
+        """Of ticked layers exclusive with each other, untick those
+        over an orthophoto, then those whose role is in
+        UNTICKED_FIRST (the CS Map, when the slope or the hillshade is
+        ticked too)."""
         from qgis.core import QgsProject
 
         project = QgsProject.instance()
@@ -487,6 +517,9 @@ class AnalysisManagementPanel(QWidget):
                     and item.checkState(0) == Qt.CheckState.Checked
                 ):
                     ticked.append((item, layer))
+        for item, layer in ticked:
+            if any(_under_orthophoto(layer, other) for _item, other in ticked):
+                item.setCheckState(0, Qt.CheckState.Unchecked)
         for item, layer in ticked:
             if item.checkState(0) != Qt.CheckState.Checked:
                 continue

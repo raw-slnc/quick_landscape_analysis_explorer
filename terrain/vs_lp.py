@@ -358,6 +358,13 @@ def _download(url: str, dest: str, cancel_cb=None, progress_cb=None):
                 if now - last_report >= 0.15 or downloaded == total:
                     last_report = now
                     progress_cb(downloaded, total)
+    if 0 <= total != downloaded:
+        # A connection cut midway ends the reading without an error.
+        raise OSError(
+            "The download was cut off ({} of {} bytes).".format(
+                downloaded, total
+            )
+        )
 
 
 def _xyz_to_tif(txt_path: str, out_dir: str, cell_size: float = 0.5) -> str:

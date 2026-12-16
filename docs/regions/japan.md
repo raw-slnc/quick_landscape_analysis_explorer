@@ -18,8 +18,8 @@ What it adds depends on the DEM source:
 | DEM source | CS Valley, valley flow | Forest resource mesh | VS orthophoto |
 | --- | --- | --- | --- |
 | GSI DEM1A 1 m | yes | yes | |
-| VIRTUAL SHIZUOKA (VS LP/Grid 0.5 m DTM) | yes | | yes |
-| Nagano 0.5 m DEMs, Gifu grids | yes | | |
+| VIRTUAL SHIZUOKA (VS LP/Grid 0.5 m DTM) | yes | yes | yes |
+| Nagano 0.5 m DEMs, Gifu grids | yes | yes | |
 
 If the mesh or the orthophoto cannot be fetched, the rest is kept and the
 finish message says which could not be made.
@@ -36,7 +36,7 @@ Germany and France. Made from the analysis DEM; no new data.
   blue, to see which hollows have become streams. Computed on the analysis
   frame only: the area above the frame is not counted.
 
-## Published data: national forest resource mesh (GSI DEM1A 1 m)
+## Published data: national forest resource mesh
 
 `terrain/sources/japan_forest_mesh.py`. The Forestry Agency's 全国森林資源
 メッシュ, listed under Regional, Published data, in analysis management.

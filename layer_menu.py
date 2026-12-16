@@ -59,6 +59,22 @@ def group_record(group):
     return None, None
 
 
+def ticked_layers(group):
+    """The group's layers ticked in the layer panel (with the groups inside
+    it), top to bottom. The tick of the group itself is not asked: the layout
+    is made of the group right-clicked."""
+
+    layers = []
+    for node in group.children():
+        if not node.itemVisibilityChecked():
+            continue
+        if isinstance(node, QgsLayerTreeGroup):
+            layers.extend(ticked_layers(node))
+        elif node.layer() is not None:
+            layers.append(node.layer())
+    return layers
+
+
 class ExportedGroupMenu:
     """Adds "Make print layout" to the layer panel menu of exported groups."""
 
@@ -125,12 +141,17 @@ class ExportedGroupMenu:
                 Qgis.MessageLevel.Warning,
             )
             return
-        # The layers of the group only, top to bottom as in the layer panel.
-        layers = [
-            node.layer()
-            for node in group.findLayers()
-            if node.layer() is not None
-        ]
+        layers = ticked_layers(group)
+        if not layers:
+            bar.pushMessage(
+                tr("Print layout", "印刷レイアウト"),
+                tr(
+                    "No layer of this group is ticked in the layer panel.",
+                    "このグループには、レイヤーパネルで表示しているレイヤーがありません。",
+                ),
+                Qgis.MessageLevel.Warning,
+            )
+            return
         status = make_print_layout(
             self.iface.mainWindow(),
             self.iface,

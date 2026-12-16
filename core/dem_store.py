@@ -19,6 +19,7 @@ import shutil
 import sys
 import time
 import uuid
+import zipfile
 
 from . import packages
 
@@ -38,6 +39,42 @@ _APP_ATTRIBUTE = "_qlae_dem_session"
 STALE_INCOMING_SECONDS = 24 * 3600
 
 
+class DamagedTileError(Exception):
+    """A kept tile is damaged and nothing may be fetched in its place."""
+
+
+def is_whole(path):
+    """Whether a tile's file is all there: a download cut off midway leaves
+    a GeoTIFF that opens, but whose last rows are missing (or a ZIP without
+    its end). Only where the data lies is read, not the data."""
+    if path.lower().endswith(".zip"):
+        return zipfile.is_zipfile(path)
+    if not path.lower().endswith(".tif"):
+        return True
+    from osgeo import gdal
+
+    try:
+        dataset = gdal.Open(path)
+        if dataset is None:
+            return False
+        if dataset.GetDriver().ShortName != "GTiff":
+            return True
+        size = os.path.getsize(path)
+        band = dataset.GetRasterBand(1)
+        width, height = band.GetBlockSize()
+        for row in range(-(-dataset.RasterYSize // height)):
+            for column in range(-(-dataset.RasterXSize // width)):
+                block = "{}_{}".format(column, row)
+                start = band.GetMetadataItem("BLOCK_OFFSET_" + block, "TIFF")
+                length = band.GetMetadataItem("BLOCK_SIZE_" + block, "TIFF")
+                # (None: a block left out on purpose, all NoData.)
+                if start and length and int(start) + int(length) > size:
+                    return False
+        return True
+    except (RuntimeError, OSError):
+        return False
+
+
 class TileStore:
     """Tiles under ``root``/<source>/<year>/<code><ext>; a source whose tiles
     have no year keeps them in ``root``/<source>/<code><ext>. For map tiles
@@ -48,6 +85,8 @@ class TileStore:
         self.kind = kind  # "session" or "folder"
         self.reused = 0
         self.downloaded = 0
+        # Nothing is fetched (the analysis runs from the kept tiles only).
+        self.offline = False
 
     def path(self, source, year, code, ext=".tif"):
         folder = os.path.join(self.root, source)
@@ -56,9 +95,20 @@ class TileStore:
         return os.path.join(folder, "{}{}".format(code, ext))
 
     def find(self, source, year, code, ext=".tif"):
-        """The kept tile, or None."""
+        """The kept tile, or None. A damaged one counts as not kept: it is
+        fetched anew and replaced (offline: DamagedTileError)."""
         path = self.path(source, year, code, ext)
-        return path if os.path.isfile(path) else None
+        if not os.path.isfile(path):
+            return None
+        if is_whole(path):
+            return path
+        if self.offline:
+            raise DamagedTileError(
+                "A DEM tile kept in the QLAE folder is damaged: {}\n"
+                "Choose its own source instead of the QLAE folder and run "
+                "again: the tile is fetched anew and replaced.".format(path)
+            )
+        return None
 
     def keep_bytes(self, source, year, code, data, ext=".tif"):
         """Write a fetched tile held in memory into the store."""

@@ -1147,9 +1147,6 @@ def run(folder, info, context=None):
                 "credit": GMM_CREDIT,
                 # Published data shown as it is: the Published data group.
                 "role": "reference",
-                # About 160 landforms: a print layout gives its legend a page
-                # of its own, not the legend next to the map.
-                "legend_page": True,
                 # Beside a GeoPDF that shows it.
                 "legend": legend,
             }

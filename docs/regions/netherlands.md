@@ -87,11 +87,8 @@ Maps (listed under Regional, Analysis, in analysis management):
   only as one file for the whole country (about 213 MB, 516 MB unpacked):
   it is fetched the first time and kept, in the QLAE folder when one is
   chosen, else in the QGIS profile; each analysis keeps only its area.
-  In a print layout its legend is on a page of its own, with only the
-  landforms on the map; left out when other colours are drawn with it
-  (rasters such as the slope or a base map, filled areas), as its colours
-  then no longer match the map. The hillshade, lines and outlines do not
-  count. Its legend PDF (`geomorphology_legend.pdf`, the landforms in two
+  In a print layout its legend is on the second page, with only the
+  landforms on the map. Its legend PDF (`geomorphology_legend.pdf`, the landforms in two
   columns, named in Japanese / Dutch with their codes) is kept in the
   analysis ZIP (`regional/nap_colouring/`) and written beside a GeoPDF that shows
   the map.

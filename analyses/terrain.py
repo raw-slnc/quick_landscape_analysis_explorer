@@ -919,7 +919,9 @@ def _tile_store(specification, context):
             raise TerrainJobError(
                 "The folder of kept DEM tiles was not found."
             )
-        return dem_store.TileStore(folder, "folder")
+        store = dem_store.TileStore(folder, "folder")
+        store.offline = True
+        return store
     package_path = os.path.abspath(specification["package_path"])
     # <project>/quick_landscape_analysis/analyses/<name>.zip
     project_directory = os.path.dirname(

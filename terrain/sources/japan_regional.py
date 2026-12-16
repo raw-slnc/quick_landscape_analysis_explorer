@@ -2,10 +2,8 @@
 """Japan's regional analysis, for the fine DEMs (the sources in the OPTION
 of japan.py):
 - with all of them: CS Valley and the valley flow, from the basic
-  analysis's DEM (cs_valley.py);
-- with the GSI DEM1A 1 m (anywhere in Japan): the Forestry Agency's
-  national forest resource mesh over the analysis frame
-  (japan_forest_mesh.py);
+  analysis's DEM (cs_valley.py), and the Forestry Agency's national forest
+  resource mesh over the analysis frame (japan_forest_mesh.py);
 - with VIRTUAL SHIZUOKA's 0.5 m DTM (Shizuoka): VS's orthophoto for the base
   map (vs_orthophoto.py), fetched beside the analysis (prefetch) over the
   preview.
@@ -20,8 +18,7 @@ prefetch = vs_orthophoto.prefetch
 
 def run(folder, info, context=None):
     result = cs_valley.run(folder, info, context)
-    if info.get("source_key") == "gsi:1m":
-        _add_forest_mesh(result, folder, info, context)
+    _add_forest_mesh(result, folder, info, context)
     return vs_orthophoto.add_to(result, info)
 
 

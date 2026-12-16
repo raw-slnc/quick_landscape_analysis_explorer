@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The Forestry Agency's national forest resource mesh (全国森林資源メッシュ)
-for Japan's regional analysis, with the GSI DEM1A 1 m (japan_regional.py).
+for Japan's regional analysis (japan_regional.py).
 
 The data: the mesh's vector tiles (fr_mesh20m_pbf_2025, published at zoom
 13 to 16), read over the analysis frame at zoom 15: the same cells and
