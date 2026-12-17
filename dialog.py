@@ -10827,10 +10827,18 @@ def _extract_analysis_files(package_path, manifest, folder):
     os.makedirs(folder, exist_ok=True)
     written = {}
     with zipfile.ZipFile(package_path) as archive:
+        names = set(archive.namelist())
         for member in members:
             path = os.path.join(folder, os.path.basename(member))
             with archive.open(member) as source, open(path, "wb") as target:
                 shutil.copyfileobj(source, target)
+            # The mask of an image (VIRTUAL SHIZUOKA orthophoto): its style
+            # reads it as the transparency band, and draws nothing without.
+            if member + ".msk" in names:
+                with archive.open(member + ".msk") as source, open(
+                    path + ".msk", "wb"
+                ) as target:
+                    shutil.copyfileobj(source, target)
             written[member] = path
     return written
 
