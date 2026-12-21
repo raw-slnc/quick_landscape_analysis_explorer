@@ -3309,6 +3309,12 @@ globalThis.Maps4QGISBackup = (() => {
         maps4qgisSession = await response.json();
       } catch (error) {
         console.warn('Maps4QGIS session unavailable', error);
+        const guide = document.getElementById('maps4qgisGuide');
+        guide.textContent = 'The GeoPDF and dedicated DEM of the analysis could not be received automatically. To load them, choose the analysis ZIP with "Start import".';
+        guide.hidden = false;
+        document.getElementById('btnStartImportFlow').addEventListener('click', () => {
+          guide.hidden = true;
+        }, { once: true });
         return;
       }
       document.getElementById('maps4qgisZipClose').addEventListener('click', closeMaps4QGISPicker);

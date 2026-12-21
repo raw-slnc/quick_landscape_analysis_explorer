@@ -800,7 +800,6 @@ class LandscapeExplorerDialog(QDialog):
         self._exportStarting = False
         # Last known order of this window and the QGIS main window.
         self._lastInFront = False
-        self._aoiChoicesInitialized = False
         self._previewInitialized = False
         self._previewLandscape = False
         self._previewVerticalChrome = None
@@ -4864,16 +4863,11 @@ class LandscapeExplorerDialog(QDialog):
         )
         if current_aoi is not None and current_aoi in polygon_layers:
             self.aoiLayerCombo.setLayer(current_aoi)
-        elif stored_aoi_ok and stored_aoi is not None:
-            # The polygon layer chosen earlier in this project.
+        elif stored_aoi_ok:
+            # The choice made earlier in this project, also a stored empty
+            # one. Without one the row stays empty: the polygon layer is
+            # drawn in the preview, so none is picked for the user.
             self.aoiLayerCombo.setLayer(stored_aoi)
-        elif not self._aoiChoicesInitialized and polygon_layers:
-            active_layer = self.iface.activeLayer()
-            if active_layer in polygon_layers:
-                self.aoiLayerCombo.setLayer(active_layer)
-            else:
-                self.aoiLayerCombo.setLayer(polygon_layers[0])
-        self._aoiChoicesInitialized = True
         if current_overlay is not None and current_overlay in overlay_layers:
             self.overlayLayerCombo.setLayer(current_overlay)
         else:
@@ -5016,9 +5010,6 @@ class LandscapeExplorerDialog(QDialog):
                 continue
             layer = project.mapLayer(layer_id) if layer_id else None
             if layer_id and layer is None:
-                continue
-            if layer is None and combo is self.aoiLayerCombo:
-                # The area polygon layer has no "empty" choice.
                 continue
             combo.setLayer(layer)
         self._restore_visibility_choices()
@@ -6090,7 +6081,9 @@ class LandscapeExplorerDialog(QDialog):
         if not use_polygon:
             # No centre snap with the preview extent (_centre_snap_event).
             self._snapMarker.hide()
-        self.aoiLayerCombo.setEnabled(use_polygon)
+        # The polygon layer row stays usable with the preview extent: the layer
+        # is drawn there too, so it can be changed or taken out (empty). Only
+        # what decides the analysis area is for the polygon mode.
         self.selectedOnlyCheck.setEnabled(use_polygon)
         self._update_watershed_option()
         self._update_analysis_guide()

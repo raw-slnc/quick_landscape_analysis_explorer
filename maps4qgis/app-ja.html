@@ -3344,6 +3344,12 @@ globalThis.Maps4QGISBackup = (() => {
         maps4qgisSession = await response.json();
       } catch (error) {
         console.warn('Maps4QGIS session unavailable', error);
+        const guide = document.getElementById('maps4qgisGuide');
+        guide.textContent = '解析のGeoPDFと専用DEMを自動で受け取れませんでした。「インポート開始」で解析ZIPを選ぶと読み込めます。';
+        guide.hidden = false;
+        document.getElementById('btnStartImportFlow').addEventListener('click', () => {
+          guide.hidden = true;
+        }, { once: true });
         return;
       }
       document.getElementById('maps4qgisZipClose').addEventListener('click', closeMaps4QGISPicker);
